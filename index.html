@@ -4,18 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Hệ thống ôn tập số Tin học 10 và Tin học 11 theo hướng cá nhân hoá dựa trên dữ liệu học tập.">
+  <meta name="application-version" content="v13.1">
   <title>Ôn tập Tin học 10 & 11 · Học theo năng lực</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="container nav">
-    <div class="brand">
-      <button id="courseBadge" class="brand-mark course-mark" title="Đổi khối">10/11</button>
-      <div><span id="brandTitle">ÔN TẬP TIN HỌC</span><small id="brandSub">Học theo năng lực</small></div>
+<svg class="ui-svg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5A2.5 2.5 0 0 1 20 21.5z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4h4v16H4z"/><path d="M10 4h4v16h-4z"/><path d="m16 5 3.5-1 3.5 14.5-3.5 1z"/></symbol>
+  <symbol id="i-lessons" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 7h8M8 11h8M8 15h5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 20 4.5-1 10-10-3.5-3.5-10 10z"/><path d="m14.5 6 3.5 3.5M13 20h7"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 5h6"/><path d="M9 3h6a2 2 0 0 1 2 2v1h2a2 2 0 0 1 2 2v12H3V8a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2Z"/><path d="m8 13 2 2 5-5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5"/><path d="M19 11a7 7 0 1 0 1 4"/></symbol>
+  <symbol id="i-teacher" viewBox="0 0 24 24"><path d="M4 4h16v11H4z"/><path d="M8 20h8M12 15v5"/><path d="M8 9h3M14 8h2M14 11h2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M8.2 14.5A7 7 0 1 1 15.8 14.5C14.8 15.3 14.5 16 14.5 17h-5c0-1-.3-1.7-1.3-2.5Z"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="m15 9 5-5M16 4h4v4"/></symbol>
+</svg>
+<header class="topbar app-header-v126">
+  <div class="app-header-inner">
+    <div class="brand brand-v126">
+      <button id="courseBadge" class="brand-mark course-mark brand-cap" title="Đổi khối" aria-label="Đổi khối">⌂</button>
+      <div class="brand-copy"><span id="brandTitle">ÔN TẬP TIN HỌC 10 & 11</span><small id="brandSub">Học theo năng lực – ôn đúng phần cần học</small></div>
     </div>
-    <nav id="navLinks" class="nav-links" aria-label="Điều hướng chính">
-      <a href="#" data-nav="home">Trang chủ</a>
+    <nav id="navLinks" class="nav-links nav-links-v126" aria-label="Điều hướng chính">
+      <a href="#" data-nav="home" class="nav-home">Trang chủ</a>
+      <button class="top-grade" data-switch-side="10" type="button">Lớp 10</button>
+      <button class="top-grade" data-switch-side="11" type="button">Lớp 11</button>
       <a href="#" data-nav="lessons">Bài học</a>
       <a href="#" data-nav="practice">Luyện tập</a>
       <a href="#" data-nav="exam">Thi thử</a>
@@ -30,71 +49,123 @@
         </div>
       </div>
     </nav>
-    <button id="studentBadge" class="student-badge" type="button" title="Sửa thông tin học sinh">👤 Chưa nhập thông tin</button>
-    <button id="themeBtn" class="icon-btn" aria-label="Đổi giao diện">🌙</button>
-    <button id="menuBtn" class="icon-btn menu-btn" aria-label="Mở menu">☰</button>
+    <div class="header-tools">
+      <div class="header-search-wrap">
+        <label class="header-search" aria-label="Tìm kiếm bài học"><svg class="ui-icon search-icon"><use href="#i-search"></use></svg><input id="searchInput" placeholder="Tìm bài học, chủ đề..."></label>
+        <div id="searchResults" class="search-results header-search-results"></div>
+      </div>
+      <button id="themeBtn" class="icon-btn header-icon" aria-label="Đổi giao diện">🌙</button>
+      <button id="studentBadge" class="student-badge student-badge-v126" type="button" title="Sửa thông tin học sinh">👤 Chưa nhập thông tin</button>
+      <button id="menuBtn" class="icon-btn menu-btn header-icon" aria-label="Mở menu">☰</button>
+    </div>
   </div>
 </header>
 
-<main class="container">
-  <section id="view-home" class="view active">
-    <div class="hero v12-hero">
-      <div class="hero-main">
-        <div class="hero-intro-grid">
-          <div class="hero-copy">
-            <span class="eyebrow" id="heroEyebrow">ÔN TẬP TIN HỌC 10 & 11</span>
-            <h1 id="heroTitle">CHỌN KHỐI<br><span class="gradient">BẮT ĐẦU ÔN TẬP</span></h1>
-            <div class="hero-slogan" aria-label="Thông điệp ôn tập">
-              <div class="hero-slogan-track">
-                <span>Học đúng phần cần học</span><i>✦</i>
-                <span>Ôn đúng nội dung còn yếu</span><i>✦</i>
-                <span>Luyện theo bài · theo chủ đề · theo mức độ</span><i>✦</i>
-                <span>Theo dõi tiến bộ sau mỗi lần làm bài</span>
-              </div>
-            </div>
-            <p id="heroText">Học theo bài, luyện theo mức độ, nhận phản hồi và lộ trình ôn tập phù hợp.</p>
-          </div>
-          <div class="book-showcase" aria-label="Sách giáo khoa Tin học 10 và Tin học 11">
-            <figure class="book-card book-card-10">
-              <img src="book-tin10.png" alt="Bìa sách Tin học 10 - Kết nối tri thức với cuộc sống">
-              <figcaption>Tin học 10</figcaption>
-            </figure>
-            <figure class="book-card book-card-11">
-              <img src="book-tin11.png" alt="Bìa sách Tin học 11 - Định hướng Tin học ứng dụng">
-              <figcaption>Tin học 11</figcaption>
-            </figure>
-          </div>
-        </div>
-        <div id="homeGreeting" class="home-greeting"></div>
-        <div class="hero-actions">
-          <button id="startBtn" class="btn primary">Bắt đầu ôn tập</button>
-          <button id="adaptiveBtn" class="btn accent">✨ Luyện theo gợi ý</button>
-          <button id="examBtn" class="btn ghost">Thi thử 30 câu</button>
-          <button id="switchCourseBtn" class="btn ghost">Đổi khối</button>
-        </div>
-        <div class="search-wrap">
-          <div class="search-box">🔎 <input id="searchInput" placeholder="Tìm bài học hoặc kiến thức..."></div>
-          <div id="searchResults" class="search-results"></div>
-        </div>
-      </div>
-      <aside class="hero-card v12-overview">
-        <div class="overview-top"><div><span class="eyebrow">HỒ SƠ HỌC TẬP</span><h3 id="overviewTitle">Tổng quan</h3></div><span id="masteryBadge" class="mastery-badge neutral">Chưa có dữ liệu</span></div>
-        <div class="stats">
-          <div class="stat"><b id="statMastered">0</b><span>Thành thạo</span></div>
-          <div class="stat"><b id="statAttempted">0</b><span>Câu đã làm</span></div>
-          <div class="stat"><b id="statAccuracy">0%</b><span>Chính xác</span></div>
-          <div class="stat"><b id="statProgress">0%</b><span>Tiến độ</span></div>
-        </div>
-        <div class="progress-copy"><span id="progressText">0/0 bài thành thạo</span><span>Tự lưu</span></div>
-        <div class="progress-track"><span id="progressBar" style="width:0"></span></div>
-        <div class="quick-row"><button id="diagnosticBtn">🎯 Đánh giá năng lực</button><button id="wrongBtn">↺ Ôn câu cần củng cố</button></div>
-        <p class="source-note" id="courseNote"></p>
+<main class="app-main-v126">
+  <section id="view-home" class="view active home-view-v126">
+    <div class="home-layout-v126">
+      <aside class="home-sidebar-v126" aria-label="Điều hướng trang chủ">
+        <button class="side-home active" data-home-nav="home"><span class="side-ico"><svg class="ui-icon"><use href="#i-home"></use></svg></span><b>Trang chủ</b></button>
+        <div class="side-label">Chương trình</div>
+        <button class="side-grade-v126 active" data-switch-side="10"><span class="grade-icon grade10-icon"><svg class="ui-icon"><use href="#i-book"></use></svg></span><span><b>L10</b><small>Tin học 10</small></span></button>
+        <button class="side-grade-v126" data-switch-side="11"><span class="grade-icon grade11-icon"><svg class="ui-icon"><use href="#i-library"></use></svg></span><span><b>L11</b><small>Tin học 11</small></span></button>
+        <div class="side-label side-label-gap">Học tập</div>
+        <button class="side-link-v126" data-home-nav="lessons"><span class="side-ico"><svg class="ui-icon"><use href="#i-lessons"></use></svg></span>Bài học</button>
+        <button class="side-link-v126" data-home-nav="practice"><span class="side-ico"><svg class="ui-icon"><use href="#i-pencil"></use></svg></span>Luyện tập</button>
+        <button class="side-link-v126" data-home-nav="exam"><span class="side-ico"><svg class="ui-icon"><use href="#i-clipboard"></use></svg></span>Thi thử</button>
+        <button class="side-link-v126" data-home-nav="progress"><span class="side-ico"><svg class="ui-icon"><use href="#i-chart"></use></svg></span>Tiến độ</button>
+        <button class="side-link-v126" data-home-nav="wrong"><span class="side-ico"><svg class="ui-icon"><use href="#i-refresh"></use></svg></span>Câu cần ôn</button>
+        <a class="side-link-v126" href="teacher-dashboard.html" target="_blank" rel="noopener"><span class="side-ico"><svg class="ui-icon"><use href="#i-teacher"></use></svg></span>Góc giáo viên</a>
+        <div class="side-motivation-v126"><span class="trophy"><svg class="ui-icon"><use href="#i-trophy"></use></svg></span><b>Kiến thức hôm nay<br>vững vàng tương lai!</b><i></i><small>“Học không chỉ để thi,<br>mà để làm chủ công nghệ<br>trong tương lai!”</small></div>
       </aside>
-    </div>
-    <div id="homeInsights" class="insight-grid"></div>
-    <div id="homeCourseCards" class="course-inline"></div>
-  </section>
 
+      <div class="home-content-v126">
+        <section class="hero-v126">
+          <div class="hero-copy-v126">
+            <span class="hero-pill">Chào mừng bạn đến với</span>
+            <h1 id="heroTitle"><span class="hero-line-dark">KHÁM PHÁ THẾ GIỚI</span><span class="hero-line-dark">TIN HỌC –</span><span class="hero-line-gradient hero-line-gradient-a">HỌC ĐÚNG PHẦN</span><span class="hero-line-gradient hero-line-gradient-b">CẦN CỦNG CỐ</span></h1>
+            <p id="heroText">Ôn tập theo chủ đề, luyện theo mức độ, phân tích kết quả và gợi ý cá nhân hóa cho học sinh khối 10 và 11.</p>
+            <div id="homeGreeting" class="home-greeting-v126"></div>
+            <div class="hero-actions-v126">
+              <button class="hero-btn grade10" data-switch-side="10">Học lớp 10 <b>→</b></button>
+              <button class="hero-btn grade11" data-switch-side="11">Học lớp 11 <b>→</b></button>
+              <button id="diagnosticBtn" class="hero-btn diagnostic">Đánh giá năng lực <b>→</b></button>
+            </div>
+            <div class="hero-mini-features"><span>✓ Bám sát chương trình</span><span>✓ Luyện theo mức độ</span><span>✓ Cá nhân hóa theo dữ liệu</span></div>
+            <span id="heroEyebrow" class="sr-only">ÔN TẬP TIN HỌC 10 & 11</span>
+          </div>
+          <div class="hero-art-v126 hero-photo-v127" aria-label="Học sinh cùng ôn tập Tin học">
+            <img src="hero-ref.png" alt="Hai học sinh đang học Tin học với máy tính">
+            <span class="hero-tech-chip hero-tech-code">&lt;/&gt;</span>
+            <span class="hero-tech-chip hero-tech-bulb"><svg class="ui-icon"><use href="#i-bulb"></use></svg></span>
+            <div class="hero-topic-chips" aria-hidden="true"><span>Python</span><span>Tin học 10</span><span>Tin học 11</span></div>
+            <div class="hero-note-card" aria-hidden="true"><b>HỌC ĐÚNG PHẦN</b><small>Tiến bộ theo dữ liệu của em</small></div>
+            <div class="hero-art-glow"></div>
+          </div>
+        </section>
+
+        <section class="course-summary-row-v126">
+          <div id="homeCourseCards" class="course-cards-v126"></div>
+          <aside class="overview-v126">
+            <div class="panel-title-row"><h3>Tổng quan học tập</h3><button class="text-link" data-home-nav="progress">Xem chi tiết →</button></div>
+            <span id="masteryBadge" class="mastery-badge neutral overview-badge-v126">Chưa có dữ liệu</span>
+            <div class="overview-stat-grid-v126">
+              <div class="overview-stat"><span class="os-icon blue"><svg class="ui-icon"><use href="#i-book"></use></svg></span><small>Bài thành thạo</small><b id="statMastered">0</b></div>
+              <div class="overview-stat"><span class="os-icon green"><svg class="ui-icon"><use href="#i-check"></use></svg></span><small>Câu đã làm</small><b id="statAttempted">0</b></div>
+              <div class="overview-stat"><span class="os-icon purple"><svg class="ui-icon"><use href="#i-target"></use></svg></span><small>Chính xác</small><b id="statAccuracy">0%</b></div>
+              <div class="overview-stat"><span class="os-icon orange"><svg class="ui-icon"><use href="#i-chart"></use></svg></span><small>Tiến độ</small><b id="statProgress">0%</b></div>
+            </div>
+            <div class="progress-copy overview-progress-copy"><span id="progressText">0/0 bài thành thạo</span><span>Tự lưu</span></div>
+            <div class="progress-track overview-progress"><span id="progressBar" style="width:0"></span></div>
+            <p class="source-note overview-source" id="courseNote"></p>
+          </aside>
+        </section>
+
+        <section class="dashboard-grid-v126">
+          <article class="dashboard-panel-v126 featured-panel">
+            <div class="panel-title-row"><h3>Bài học nổi bật</h3><button class="text-link" data-home-nav="lessons">Xem tất cả →</button></div>
+            <div id="homeFeaturedLessons" class="mini-list-v126"></div>
+          </article>
+
+          <article class="dashboard-panel-v126 practice-panel-v126">
+            <div class="panel-title-row"><h3>Luyện tập & kiểm tra</h3><button class="text-link" data-home-nav="practice">Xem tất cả →</button></div>
+            <div class="mini-list-v126 action-list-v126">
+              <button id="adaptiveBtn" class="mini-row-v126"><span class="mini-ico green">✓</span><span><b>Luyện theo gợi ý</b><small>Ưu tiên phần còn yếu</small></span><i>›</i></button>
+              <button id="startBtn" class="mini-row-v126"><span class="mini-ico blue">▤</span><span><b>Luyện theo bài học</b><small>Chọn đúng nội dung cần ôn</small></span><i>›</i></button>
+              <button id="examBtn" class="mini-row-v126"><span class="mini-ico purple">◷</span><span><b>Thi thử 30 câu</b><small>45 phút · mô phỏng bài kiểm tra</small></span><i>›</i></button>
+              <button id="switchCourseBtn" class="mini-row-v126"><span class="mini-ico orange">⇄</span><span><b>Đổi khối học</b><small>Chuyển giữa Tin học 10 và 11</small></span><i>›</i></button>
+            </div>
+          </article>
+
+          <article class="dashboard-panel-v126 wrong-panel-v126">
+            <div class="panel-title-row"><h3>Câu sai cần ôn</h3><button id="wrongBtn" class="text-link">Xem tất cả →</button></div>
+            <div id="homeWrongList" class="mini-list-v126"></div>
+          </article>
+
+          <article class="dashboard-panel-v126 personalized-panel-v126">
+            <div class="panel-title-row"><h3>Gợi ý cá nhân</h3><span class="personal-chip">Dựa trên dữ liệu của em</span></div>
+            <div id="homeInsights" class="personal-list-v126"></div>
+          </article>
+        </section>
+
+        <section class="bottom-dashboard-v126">
+          <article class="level-panel-v126">
+            <div class="panel-title-row"><h3>Phân tích theo mức độ</h3><button class="text-link" data-home-nav="progress">Chi tiết →</button></div>
+            <div id="homeLevelAnalysis" class="level-bars-v126"></div>
+            <p>Nhận biết · Thông hiểu · Vận dụng · Vận dụng cao</p>
+          </article>
+          <article class="exam-cta-v126">
+            <div><span class="cta-icon"><svg class="ui-icon"><use href="#i-clipboard"></use></svg></span><span><b>Thi thử 30 câu</b><small>Làm bài như thi thật – biết ngay năng lực của em!</small></span></div>
+            <button class="cta-btn" data-home-nav="exam">Bắt đầu ngay →</button>
+          </article>
+          <article class="teacher-cta-v126">
+            <div><span class="cta-icon teacher"><svg class="ui-icon"><use href="#i-teacher"></use></svg></span><span><b>Bảng điều khiển giáo viên</b><small>Xem kết quả lớp, thống kê chi tiết và dữ liệu học tập.</small></span></div>
+            <a class="cta-btn teacher-btn" href="teacher-dashboard.html" target="_blank" rel="noopener">Xem kết quả lớp →</a>
+          </article>
+        </section>
+      </div>
+    </div>
+  </section>
   <section id="view-topics" class="view"><div class="section-head"><div><span class="eyebrow">LỘ TRÌNH ÔN TẬP</span><h2 id="topicHeading">Chủ đề</h2><p>Chọn chủ đề rồi mở từng bài để xem kiến thức và luyện tập.</p></div></div><div id="topicGrid" class="topic-grid"></div></section>
   <section id="view-lessons" class="view"><div class="section-head"><div><span class="eyebrow">BẢN ĐỒ BÀI HỌC</span><h2 id="lessonHeading">Bài học</h2><p class="status-legend"><span class="dot master"></span> Thành thạo ≥80% <span class="dot learning"></span> Đang củng cố 60–79% <span class="dot weak"></span> Cần ôn &lt;60%</p></div></div><div id="lessonGridAll" class="lesson-grid"></div></section>
   <section id="view-topic" class="view"><div id="topicDetail"></div></section>
@@ -126,7 +197,7 @@
 </div>
 <iframe id="resultSink" name="resultSink" class="result-sink" title="Kênh gửi kết quả"></iframe>
 
-<footer class="footer"><div class="container"><div><b id="footerCourse">Website ôn tập Tin học 10 & 11</b><br><span>Học theo năng lực · Phản hồi tức thời · Dữ liệu hỗ trợ dạy học</span></div><div>Giáo viên: Lê Thị Thu Diễm<br>Trường: THCS-THPT Đốc Binh Kiều<br><small>Phiên bản v12.4 · Quản lý dữ liệu theo khối và lớp.</small></div></div></footer>
+<footer class="footer"><div class="container"><div><b id="footerCourse">Website ôn tập Tin học 10 & 11</b><br><span>Học theo năng lực · Phản hồi tức thời · Dữ liệu hỗ trợ dạy học</span></div><div>Giáo viên: Lê Thị Thu Diễm<br>Trường: THPT Đốc Binh Kiều<br><small>Phiên bản v13.1 · Polish release UI/UX · Giữ nguyên dữ liệu và chức năng học tập.</small></div></div></footer>
 
 <script src="config.js"></script><script src="school-classes.js"></script><script src="tin11-lessons.js"></script><script src="tin11-questions.js"></script><script src="capture-tin11.js"></script><script src="tin10-data.js"></script><script src="courses.js"></script><script src="storage.js"></script><script src="app.js"></script>
 </body></html>
