@@ -13,7 +13,7 @@ Sửa phần phân tích sau khi làm bài để không hiểu sai dữ liệu m
 
 ## Ghi chú dữ liệu
 - Tin 10 hiện có đủ bốn nhãn mức độ.
-- Tin 11 hiện có 860 câu, gồm Nhận biết, Thông hiểu và Vận dụng; chưa có câu gắn nhãn Vận dụng cao. Bản cập nhật này không tự sinh hoặc đổi nhãn câu hỏi.
+- Ngân hàng Tin 11 ở gói phát hành 992 câu gồm đủ 4 mức Nhận biết, Thông hiểu, Vận dụng và Vận dụng cao; `capture-tin11.js` đã được cập nhật để website nhận đủ 4 mức.
 
 ## Tệp cần cập nhật trên GitHub
 - `app.js`

@@ -1,6 +1,6 @@
-# Ôn tập Tin học 10 & 11 – v12.2
+# Ôn tập Tin học 10 & 11 – v13.1
 
-Phiên bản v12.2 phát triển từ v11 theo hướng **học tập cá nhân hoá dựa trên dữ liệu học tập**, phục vụ đồng thời hai mục tiêu:
+Phiên bản hiện tại v13.1 tiếp tục phát triển theo hướng **học tập cá nhân hoá dựa trên dữ liệu học tập**, phục vụ đồng thời hai mục tiêu:
 
 1. Học sinh tự học, luyện tập và nhận phản hồi tức thời.
 2. Giáo viên có dữ liệu để theo dõi tiến bộ và làm minh chứng cho sáng kiến.
@@ -24,7 +24,7 @@ Phiên bản v12.2 phát triển từ v11 theo hướng **học tập cá nhân 
 ## Dữ liệu hiện có
 
 - Tin học 10: 30 bài, 772 câu.
-- Tin học 11: 31 bài, 860 câu.
+- Tin học 11: 31 bài, 992 câu.
 
 ## Tệp chính
 
@@ -51,4 +51,14 @@ Phiên bản v12.2 phát triển từ v11 theo hướng **học tập cá nhân 
 - Xử lí đồng hạng điểm mạnh/điểm yếu: ví dụ TH và VD cùng 55% sẽ hiển thị cả hai mức.
 - Thanh năng lực dùng cùng ngưỡng: dưới 60% = Cần ôn lại; 60–79% = Đang củng cố; từ 80% = Thành thạo.
 - Dashboard giáo viên hiển thị `--` nếu một mức chưa có dữ liệu, tránh hiểu nhầm 0% là học sinh làm sai toàn bộ.
-- Rà soát dữ liệu hiện tại: ngân hàng Tin 11 có 860 câu với 3 mức Nhận biết, Thông hiểu, Vận dụng; chưa có câu gắn nhãn Vận dụng cao. v12.2 không tự tạo hay đổi nhãn câu hỏi để tránh làm sai lệch ngân hàng đã kiểm duyệt.
+- Ngân hàng Tin 11 đã được chuẩn hóa thành 992 câu với 4 mức Nhận biết, Thông hiểu, Vận dụng và Vận dụng cao. Bản phát hành này đã cập nhật `capture-tin11.js` để các chức năng luyện theo mức độ và đánh giá đầu vào/đánh giá lại sử dụng đủ 4 mức.
+
+
+## Cập nhật v13.1 – Polish release UI/UX
+- Đồng bộ nhãn phiên bản và metadata giao diện về v13.1.
+- Tăng cỡ chữ, line-height, tương phản và khoảng cách ở viewport laptop 1024×768.
+- Chuẩn hóa các icon điều hướng chính bằng SVG cùng hệ nét.
+- Tối ưu sidebar để gọn nhưng vẫn giữ nhãn trên một dòng.
+- Ở khoảng 1024px, tìm kiếm thu gọn thành nút kính lúp và mở rộng khi được chọn.
+- Tinh chỉnh hero và card Tin học 10/11, giữ nguyên ảnh và toàn bộ chức năng học tập.
+- Không thay đổi localStorage, Apps Script, cấu trúc dữ liệu hoặc ngân hàng câu hỏi.

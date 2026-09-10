@@ -3,7 +3,7 @@
 ## Kiểm tra dữ liệu
 
 - Tin học 10: 30 bài, 772 câu.
-- Tin học 11: 31 bài, 860 câu.
+- Tin học 11: 31 bài, 992 câu.
 - Không thay đổi ngân hàng câu hỏi so với v11 trong quá trình nâng cấp giao diện/logic.
 
 ## Kiểm tra mã nguồn
@@ -18,7 +18,7 @@
 - Mở bài học và làm bài 10 câu: hoạt động.
 - Trang kết quả: có 4 thẻ phân tích mức độ với Tin 10.
 - Trang tiến độ: hiển thị đủ 30 bài Tin 10.
-- Tin 11: hiển thị đủ 31 bài, bài đánh giá 15 câu hoạt động theo 3 mức có trong dữ liệu Tin 11.
+- Tin 11: hiển thị đủ 31 bài; bài đánh giá 15 câu phân bố theo 4 mức Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao.
 - Giao diện desktop và mobile đã được render kiểm tra.
 
 ## Kiểm tra logic v12
@@ -32,3 +32,10 @@
 ## Google Sheets
 
 Cơ chế POST của v11 được giữ. Script v12 là nâng cấp tùy chọn để nhận thêm trường và phục vụ dashboard tổng hợp.
+
+## Kiểm thử bổ sung v12.1
+- JavaScript vượt kiểm tra cú pháp (`node --check`).
+- Đánh giá đầu vào/đánh giá lại được cấu hình 15 phút.
+- Thi thử đọc cấu hình 30 câu / 45 phút ở cả Tin 10 và Tin 11.
+- Phản hồi đúng/sai trong lúc chọn đã được loại bỏ; đáp án chỉ phân tích sau khi nộp.
+- Có cảnh báo câu chưa trả lời, điều hướng câu và tự nộp khi hết giờ.

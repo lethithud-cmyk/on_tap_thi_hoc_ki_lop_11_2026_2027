@@ -52,7 +52,7 @@
     profile={name,className,studentCode};STORE.saveProfile(profile);applyTheme();hideCourseGate();showStudentGate(false);renderShell();show('home');
   }
   function updateStudentBadge(){const b=$('#studentBadge');b.textContent=profile.name&&profile.className?`👤 ${profile.name} · ${profile.className}`:'👤 Chưa nhập thông tin';}
-  function save(){STORE.save(grade,state);renderStats();renderHomeInsights();}
+  function save(){STORE.save(grade,state);renderStats();renderHomeInsights();renderHomeDashboardPanels();}
   function applyTheme(){document.documentElement.dataset.theme=state?.theme==='dark'?'dark':'light';if($('#themeBtn'))$('#themeBtn').textContent=state?.theme==='dark'?'☀️':'🌙';}
 
   function lessonStat(id){return state.lessonStats?.[id]||null;}
@@ -103,18 +103,35 @@
   }
 
   function renderShell(){
-    $('#courseBadge').textContent=grade;$('#brandTitle').textContent=`TIN HỌC ${grade}`;$('#brandSub').textContent='Học theo năng lực';
+    $('#courseBadge').textContent=grade;$('#brandTitle').textContent='ÔN TẬP TIN HỌC 10 & 11';$('#brandSub').textContent='Học theo năng lực – ôn đúng phần cần học';
     $('#heroEyebrow').textContent=`TIN HỌC ${grade} · KẾT NỐI TRI THỨC VỚI CUỘC SỐNG`;
-    $('#heroTitle').innerHTML=`ÔN TẬP TIN HỌC ${grade}<br><span class="gradient">HỌC ĐÚNG PHẦN CẦN HỌC</span>`;
-    $('#heroText').textContent=`${course.topics.length} chủ đề · ${course.lessons.length} bài học · ${course.questions.length} câu hỏi. Website phân tích kết quả để gợi ý nội dung cần củng cố.`;
+    $('#heroTitle').innerHTML=`<span class="hero-line-dark">KHÁM PHÁ THẾ GIỚI</span><span class="hero-line-dark">TIN HỌC –</span><span class="hero-line-gradient hero-line-gradient-a">HỌC ĐÚNG PHẦN</span><span class="hero-line-gradient hero-line-gradient-b">CẦN CỦNG CỐ</span>`;
+    $('#heroText').textContent=`Ôn tập theo chủ đề, luyện theo mức độ, phân tích kết quả và gợi ý cá nhân hóa. Khối ${grade}: ${course.topics.length} chủ đề · ${course.lessons.length} bài học · ${course.questions.length} câu hỏi.`;
     $('#courseNote').textContent=course.note||'';$('#footerCourse').textContent=`Website ôn tập Tin học ${grade}`;
+    $$('[data-switch-side]').forEach(b=>b.classList.toggle('active',String(b.dataset.switchSide)===String(grade)));
     $('#topicHeading').textContent=`${course.topics.length} chủ đề · ${course.lessons.length} bài học`;
     $('#lessonHeading').textContent=`Tin học ${grade} · ${course.lessons.length} bài học`;
-    renderCourseCards();renderStats();renderHomeInsights();renderTopics();renderLessonsAll();renderPractice();renderFlashcards();renderGuide();updateStudentBadge();
+    renderCourseCards();renderStats();renderHomeInsights();renderHomeDashboardPanels();renderTopics();renderLessonsAll();renderPractice();renderFlashcards();renderGuide();updateStudentBadge();
+  }
+  function gradeProgress(g){
+    const c=COURSES[g],st=STORE.load(g),done=c.lessons.filter(l=>{
+      const x=st.lessonStats?.[l.id];return (x&&Number.isFinite(x.bestPct)&&x.bestPct>=MASTERY)||(st.completedLessons||[]).includes(Number(l.id));
+    }).length;
+    return {done,pct:c.lessons.length?Math.round(done/c.lessons.length*100):0,attempted:st.attempted||0};
   }
   function renderCourseCards(){
-    const root=$('#homeCourseCards');
-    root.innerHTML=[10,11].map(g=>{const c=COURSES[g];return `<button class="course-mini ${g===grade?'active':''}" data-switch="${g}"><span class="big">${g}</span><span><h3>${c.name}</h3><p>${c.topics.length} chủ đề · ${c.lessons.length} bài · ${c.questions.length} câu</p></span></button>`}).join('');
+    const root=$('#homeCourseCards');if(!root)return;
+    root.innerHTML=[10,11].map(g=>{const c=COURSES[g],gp=gradeProgress(g),img=g===10?'course10-ref.png':'course11-ref.png';return `
+      <article class="course-card-v126 grade-${g} ${g===grade?'active':''}">
+        <div class="course-card-copy">
+          <span class="course-kicker">KHÓA HỌC</span><h2>TIN HỌC ${g}</h2>
+          <p>${g===10?'Nền tảng vững chắc · ôn đúng kiến thức trọng tâm':'Củng cố kiến thức · luyện kỹ năng và chinh phục dạng bài khó'}</p>
+          <div class="course-progress-label"><span>Tiến độ của em</span><b>${gp.pct}%</b></div>
+          <div class="course-progress"><span style="width:${gp.pct}%"></span></div>
+          <button class="course-continue" data-switch="${g}">${g===grade?'Tiếp tục học':'Học lớp '+g} <b>→</b></button>
+        </div>
+        <div class="course-art course-art-v127"><div class="course-code">&lt;/&gt;</div><img src="${img}" alt="Học sinh ôn tập Tin học ${g}"><span class="course-note-hand">${g===10?'Bắt đầu từ hôm nay!':'Kiến thức vững vàng!'}</span></div>
+      </article>`}).join('');
     root.querySelectorAll('[data-switch]').forEach(b=>b.onclick=()=>selectGrade(b.dataset.switch));
   }
   function renderStats(){
@@ -122,19 +139,39 @@
     const mastered=masteredLessons(),pct=Math.round(mastered/course.lessons.length*100),acc=overallAccuracy(),label=masteryLabel();
     $('#statMastered').textContent=mastered;$('#statAttempted').textContent=state.attempted;$('#statAccuracy').textContent=acc+'%';$('#statProgress').textContent=pct+'%';
     $('#progressText').textContent=`${mastered}/${course.lessons.length} bài thành thạo`;$('#progressBar').style.width=pct+'%';
-    const badge=$('#masteryBadge');badge.textContent=label.text;badge.className=`mastery-badge ${label.cls}`;
+    const badge=$('#masteryBadge');badge.textContent=label.text;badge.className=`mastery-badge ${label.cls} overview-badge-v126`;
   }
   function renderHomeInsights(){
     if(!course||!state)return;
-    const root=$('#homeInsights'),rec=recommendedLesson(),weak=weakLevel(),strongs=strongLevels(),hasPre=state.diagnosticHistory.some(x=>x.phase==='pre');
-    $('#homeGreeting').innerHTML=profile.name?`<b>Xin chào ${esc(profile.name)} 👋</b><span>${esc(profile.className)} · Khối ${grade}</span>`:'';
+    const root=$('#homeInsights'),rec=recommendedLesson(),weak=weakLevel(),hasPre=state.diagnosticHistory.some(x=>x.phase==='pre');
+    $('#homeGreeting').innerHTML=profile.name?`<b>Xin chào ${esc(profile.name)} 👋</b><span>${esc(profile.className)} · Khối ${grade}</span>`:'<b>Sẵn sàng bắt đầu hành trình ôn tập?</b>';
     const recStatus=rec?lessonStatus(rec.id):null;
     root.innerHTML=`
-      <article class="insight-card recommendation"><span class="insight-icon">🧭</span><div><small>GỢI Ý TIẾP THEO</small><h3>${rec?`Bài ${rec.id}. ${esc(rec.title)}`:'Bắt đầu một bài học'}</h3><p>${recStatus&&recStatus.key==='weak'?'Kết quả hiện tại còn dưới 60%. Hãy luyện lại để củng cố.':recStatus&&recStatus.key==='learning'?'Em đang ở mức 60–79%. Chỉ cần thêm một bước để đạt thành thạo.':'Website chọn bài phù hợp dựa trên tiến độ và câu sai.'}</p>${rec?`<button class="text-btn" data-home-lesson="${rec.id}">Mở bài →</button>`:''}</div></article>
-      <article class="insight-card"><span class="insight-icon">📊</span><div><small>PHÂN TÍCH MỨC ĐỘ</small><h3>${weak?`${esc(weak.level)}: ${weak.pct}%`:'Chưa đủ dữ liệu'}</h3><p>${weak?`Đây là mức độ cần ưu tiên củng cố.${strongs.length?` Mức mạnh nhất hiện tại: ${esc(joinLevelNames(strongs))} (${strongs[0].pct}%).`:''}`:'Làm đánh giá nhanh hoặc luyện tập để website nhận diện điểm mạnh – điểm cần cải thiện.'}</p><button class="text-btn" id="homeAdaptiveLink">Luyện theo gợi ý →</button></div></article>
-      <article class="insight-card diagnostic"><span class="insight-icon">🎯</span><div><small>ĐÁNH GIÁ NĂNG LỰC</small><h3>${hasPre?'Đánh giá lại sau ôn tập':'Thiết lập đường cơ sở'}</h3><p>${hasPre?'15 câu · 15 phút để so sánh với lần đánh giá đầu vào và thấy mức tiến bộ.':`15 câu · 15 phút, phân bố theo ${course.levels.map(x=>esc(x)).join(' – ')}, dùng làm minh chứng trước khi ôn tập.`}</p><button class="text-btn" id="homeDiagnosticLink">${hasPre?'Đánh giá lại →':'Đánh giá đầu vào →'}</button></div></article>`;
+      <button class="personal-row" ${rec?`data-home-lesson="${rec.id}"`:''}><span class="personal-ico blue">▣</span><span><b>${rec?`Nên ôn Bài ${rec.id}. ${esc(rec.title)}`:'Bắt đầu một bài học'}</b><small>${recStatus?.key==='weak'?'Bài này đang ở mức Cần ôn lại':recStatus?.key==='learning'?'Em đang ở mức Đang củng cố':'Gợi ý dựa trên tiến độ học tập'}</small></span><i>›</i></button>
+      <button class="personal-row" id="homeAdaptiveLink"><span class="personal-ico orange">◎</span><span><b>${weak?`Luyện thêm mức ${esc(weak.level)}`:'Luyện theo gợi ý cá nhân'}</b><small>${weak?`Mức hiện tại: ${weak.pct}%`:'Hệ thống sẽ chọn phần cần ưu tiên'}</small></span><i>›</i></button>
+      <button class="personal-row" id="homeDiagnosticLink"><span class="personal-ico green">✓</span><span><b>${hasPre?'Đánh giá lại sau ôn tập':'Đánh giá năng lực đầu vào'}</b><small>15 câu · 15 phút · theo dõi tiến bộ</small></span><i>›</i></button>
+      <button class="personal-row" id="homeWrongLink"><span class="personal-ico purple">↺</span><span><b>Xem lại các câu sai cần củng cố</b><small>${state.wrongIds.length?`${state.wrongIds.length} câu đang cần ôn lại`:'Hiện chưa có câu sai cần củng cố'}</small></span><i>›</i></button>`;
     root.querySelectorAll('[data-home-lesson]').forEach(b=>b.onclick=()=>openLesson(+b.dataset.homeLesson));
-    $('#homeAdaptiveLink').onclick=startAdaptive;$('#homeDiagnosticLink').onclick=startDiagnostic;
+    $('#homeAdaptiveLink').onclick=startAdaptive;$('#homeDiagnosticLink').onclick=startDiagnostic;$('#homeWrongLink').onclick=renderWrong;
+  }
+  function renderHomeDashboardPanels(){
+    if(!course||!state)return;
+    const featured=$('#homeFeaturedLessons'),wrong=$('#homeWrongList'),levels=$('#homeLevelAnalysis');
+    if(featured){
+      const rec=recommendedLesson(),items=[],seen=new Set();
+      [rec,...course.lessons].filter(Boolean).forEach(l=>{if(items.length<4&&!seen.has(l.id)){seen.add(l.id);items.push(l)}});
+      featured.innerHTML=items.map((l,i)=>{const st=lessonStatus(l.id);return `<button class="mini-row-v126" data-featured-lesson="${l.id}"><span class="mini-ico ${['blue','purple','green','orange'][i%4]}">${['▣','↗','◇','▦'][i%4]}</span><span><b>Bài ${l.id}. ${esc(l.title)}</b><small>${esc(topicBy(l.topic).name)} · ${st.label}${st.pct===null?'':` ${st.pct}%`}</small></span><i>›</i></button>`}).join('');
+      featured.querySelectorAll('[data-featured-lesson]').forEach(b=>b.onclick=()=>openLesson(+b.dataset.featuredLesson));
+    }
+    if(wrong){
+      const rows=state.wrongIds.slice(0,4).map(id=>course.questions.find(q=>q.id===id)).filter(Boolean);
+      wrong.innerHTML=rows.length?rows.map(q=>{const r=state.wrongRecovery?.[q.id]||{recoveryStreak:0};return `<button class="mini-row-v126 wrong-row-v126" data-wrong-lesson="${q.lessonId}"><span class="mini-ico red">×</span><span><b>${esc(q.question.length>54?q.question.slice(0,54)+'…':q.question)}</b><small>Bài ${q.lessonId} · Tiến trình ${r.recoveryStreak||0}/${RECOVERY_TARGET}</small></span><i>›</i></button>`}).join(''):`<div class="empty-good-v126"><span>✓</span><div><b>Chưa có câu sai cần ôn</b><small>Khi em làm sai, hệ thống sẽ lưu vào đây để luyện bù.</small></div></div>`;
+      wrong.querySelectorAll('[data-wrong-lesson]').forEach(b=>b.onclick=()=>openLesson(+b.dataset.wrongLesson));
+    }
+    if(levels){
+      const palette={"Nhận biết":['green','#16a34a'],"Thông hiểu":['blue','#2563eb'],"Vận dụng":['orange','#f59e0b'],"Vận dụng cao":['red','#ef4444']};
+      levels.innerHTML=levelPerformance().map(x=>{const p=x.pct??0,[cls,color]=palette[x.level]||['blue','#2563eb'];return `<div class="level-bar-row"><span class="level-dot ${cls}"></span><b>${esc(x.level)}</b><div class="level-track"><i style="width:${p}%;background:${color}"></i></div><strong>${x.pct===null?'--':p+'%'}</strong></div>`}).join('');
+    }
   }
   function show(name){
     $$('.view').forEach(v=>v.classList.remove('active'));const v=$(`#view-${name}`);if(v)v.classList.add('active');
@@ -355,7 +392,7 @@
   }
 
   function renderGuide(){
-    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v12.4.1</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li>Nhập Họ tên, <b>chọn Khối 10 hoặc Khối 11</b>, sau đó chọn lớp từ danh sách chuẩn tương ứng.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v12.4.1 bổ sung thao tác <b>chọn Khối trước, chọn Lớp sau</b>; danh sách lớp tự thay đổi theo khối. Phiên bản này giữ nguyên cơ chế gửi kết quả về Google Sheets và các logic <b>thành thạo – cá nhân hoá – đánh giá trước/sau</b> để phục vụ minh chứng sáng kiến.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Các trường dữ liệu cũ không bị thay đổi.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
+    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v12.6</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li>Nhập Họ tên, <b>chọn Khối 10 hoặc Khối 11</b>, sau đó chọn lớp từ danh sách chuẩn tương ứng.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v12.6 giữ thao tác <b>chọn Khối trước, chọn Lớp sau</b>; danh sách lớp tự thay đổi theo khối. Phiên bản này giữ nguyên cơ chế gửi kết quả về Google Sheets và các logic <b>thành thạo – cá nhân hoá – đánh giá trước/sau</b> để phục vụ minh chứng sáng kiến.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Các trường dữ liệu cũ không bị thay đổi.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
   }
 
   function search(q){
@@ -368,6 +405,8 @@
   function handleNav(n){if(n==='wrong')renderWrong();else if(n==='progress')renderProgress();else if(n==='exam')startExam();else show(n);}
   function bind(){
     $$('#navLinks [data-nav]').forEach(a=>a.onclick=e=>{e.preventDefault();handleNav(a.dataset.nav)});
+    $$('[data-home-nav]').forEach(a=>a.onclick=e=>{e.preventDefault();handleNav(a.dataset.homeNav)});
+    $$('[data-switch-side]').forEach(b=>b.onclick=()=>selectGrade(b.dataset.switchSide));
     $('#menuBtn').onclick=()=>$('#navLinks').classList.toggle('open');
     $('#moreBtn').onclick=e=>{e.stopPropagation();$('#moreMenu').classList.toggle('open');$('#moreBtn').setAttribute('aria-expanded',$('#moreMenu').classList.contains('open')?'true':'false');};
     document.addEventListener('click',e=>{if(!e.target.closest('.more-nav'))$('#moreMenu')?.classList.remove('open');});
