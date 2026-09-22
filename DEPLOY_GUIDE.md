@@ -1,29 +1,30 @@
-# Hướng dẫn triển khai v12 an toàn
+# Hướng dẫn triển khai v14.0
 
-## Khuyến nghị trước khi thay v11
+## 1. Cập nhật GitHub Pages
 
-1. Giữ nguyên website v11 đang hoạt động cho đến khi thử v12 trên máy.
-2. Giải nén bản `github-flat` và mở `index.html` để kiểm tra.
-3. Kiểm tra Tin 10, Tin 11, làm một bài, thi thử, câu cần củng cố và tiến độ.
+Repository hiện tại tiếp tục sử dụng, không cần tạo repository mới.
 
-## Cập nhật GitHub Pages
+1. Giải nén gói `github-flat`.
+2. Vào repository GitHub đang dùng.
+3. Chọn `Add file` → `Upload files`.
+4. Tải toàn bộ tệp trong gói lên thư mục gốc và cho phép ghi đè các tệp cũ.
+5. Commit, chờ GitHub Pages triển khai rồi mở website và nhấn `Ctrl + F5`.
 
-Repository hiện tại có thể tiếp tục sử dụng, không cần tạo repository mới.
+Các tệp quan trọng của v14.0 gồm `index.html`, `app.js`, `storage.js`, `style.css`, `school-classes.js`, `student-roster.js` và `teacher-dashboard.html`.
 
-1. Vào repository GitHub đang dùng.
-2. `Add file` → `Upload files`.
-3. Tải toàn bộ tệp trong bản `github-flat` lên thư mục gốc.
-4. Commit với nội dung gợi ý: `Nâng cấp website lên v12 - học theo năng lực`.
-5. Chờ GitHub Pages triển khai.
-6. Mở website và nhấn `Ctrl + F5`.
+## 2. Google Apps Script
 
-## Google Sheets
+Website vẫn gửi kết quả về cùng Google Sheet và giữ nguyên URL `/exec` trong `config.js`.
 
-Website học sinh v12 vẫn gửi được dữ liệu với Apps Script v11 hiện tại vì các trường cũ được giữ nguyên.
+Để Dashboard đếm chính xác trường hợp hai học sinh trùng họ tên, nên cập nhật Apps Script bằng `GOOGLE_APPS_SCRIPT_Code.gs.txt` rồi:
 
-Nếu muốn dùng **Dashboard giáo viên** và ghi thêm các trường:
-- Trạng thái học tập
-- Mức cần củng cố
-- Giai đoạn đánh giá trước/sau
+`Extensions → Apps Script → Deploy → Manage deployments → Edit → New version → Deploy`.
 
-thì cập nhật Apps Script bằng tệp `GOOGLE_APPS_SCRIPT_Code.gs.txt` và triển khai lại Web App trên cùng deployment.
+Không tạo deployment mới và không đổi URL `/exec`. Dữ liệu Google Sheets hiện có không bị xóa.
+
+## 3. Kiểm tra nhanh
+
+- Chọn Tin 10 → 10CB1/10CB2/10CB3/10CB4 → kiểm tra danh sách tên.
+- Chọn một học sinh, làm thử 1 bài và kiểm tra tiến độ.
+- Đổi sang học sinh khác trên cùng máy để xác nhận tiến độ được tách riêng.
+- Mở Dashboard → chọn lớp → kiểm tra `Học sinh tham gia / danh sách`.

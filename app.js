@@ -16,43 +16,96 @@
   const classesForGrade=g=>[...((window.SCHOOL_CLASSES||{})[Number(g)]||[])];
   const normalizeClassName=s=>String(s||'').trim().toUpperCase();
   const validClassForGrade=(className,g)=>classesForGrade(g).includes(normalizeClassName(className));
+  const rosterForClass=(g,className)=>[...((((window.STUDENT_ROSTER||{})[Number(g)]||{})[normalizeClassName(className)]||[]))];
+  const profileGrade=p=>{const x=Number(p?.grade);if(x)return x;const m=normalizeClassName(p?.className).match(/^(\d+)/);return m?Number(m[1]):0;};
+  const profileMatchesGrade=(p,g)=>profileGrade(p)===Number(g)&&validClassForGrade(p?.className,g);
+  function validStudentProfile(p,g){
+    if(!p||!String(p.name||'').trim()||!profileMatchesGrade(p,g))return false;
+    const roster=rosterForClass(g,p.className);
+    if(!roster.length)return true;
+    return !!roster.find(x=>x.id===p.studentId&&x.name===p.name);
+  }
+  function hashText(text){let h=2166136261;for(const ch of String(text||'')){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+  function manualStudentId(g,className,name,code){
+    const cleanCode=String(code||'').trim().replace(/\s+/g,'-');
+    return `${normalizeClassName(className)}-${cleanCode?`M${cleanCode}`:`N${hashText(String(name||'').trim().toLowerCase())}`}`;
+  }
   function populateGradeSelect(){
     const sel=$('#gateGrade');if(!sel)return;
-    const g=COURSES[grade]?grade:10;
-    sel.value=String(g);
+    const g=COURSES[grade]?grade:(profileGrade(profile)||10);
+    sel.value=String(COURSES[g]?g:10);
   }
   function populateClassSelect(g=grade){
     g=Number(g);
     const sel=$('#gateClass');if(!sel||!COURSES[g])return;
-    const classes=classesForGrade(g),current=normalizeClassName(profile.className);
+    const classes=classesForGrade(g),current=profileMatchesGrade(profile,g)?normalizeClassName(profile.className):'';
     sel.innerHTML=`<option value="">-- Chọn lớp khối ${g} --</option>`+classes.map(c=>`<option value="${c}">${c}</option>`).join('');
     sel.value=classes.includes(current)?current:'';
-    const hint=$('#gateClassHint');if(hint)hint.textContent=`Khối ${g}: ${classes.join(', ')}.`;
+    const hint=$('#gateClassHint');if(hint)hint.textContent=g===10?'Chọn một trong 4 lớp khối 10 để tải đúng danh sách học sinh.':`Khối ${g}: ${classes.join(', ')}.`;
+  }
+  function populateStudentSelect(g=grade,className=''){
+    g=Number(g);className=normalizeClassName(className||$('#gateClass')?.value);
+    const group=((window.STUDENT_ROSTER||{})[g]||{}),gradeHasRoster=Object.keys(group).length>0;
+    const roster=rosterForClass(g,className),rosterWrap=$('#gateRosterWrap'),manualWrap=$('#gateManualWrap'),sel=$('#gateStudent'),hint=$('#gateStudentHint');
+    if(gradeHasRoster){
+      if(rosterWrap)rosterWrap.hidden=false;if(manualWrap)manualWrap.hidden=true;
+      const counts=new Map();roster.forEach(x=>counts.set(x.name,(counts.get(x.name)||0)+1));
+      if(sel){
+        sel.innerHTML=(className?'<option value="">-- Chọn đúng họ và tên --</option>':'<option value="">-- Chọn lớp trước --</option>')+roster.map((st,i)=>`<option value="${esc(st.id)}">${esc(st.name)}${counts.get(st.name)>1?` · STT ${i+1}`:''}</option>`).join('');
+        let selected='';
+        if(profileMatchesGrade(profile,g)&&normalizeClassName(profile.className)===className){
+          if(roster.some(x=>x.id===profile.studentId))selected=profile.studentId;
+          else if(profile.name){const matches=roster.filter(x=>x.name===profile.name);if(matches.length===1)selected=matches[0].id;}
+        }
+        sel.value=selected;
+      }
+      if(hint)hint.textContent=className?`Lớp ${className}: ${roster.length} học sinh. Chỉ chọn đúng tên của em.`:'Chọn lớp trước, danh sách họ tên sẽ tự động xuất hiện.';
+    }else{
+      if(rosterWrap)rosterWrap.hidden=true;if(manualWrap)manualWrap.hidden=false;
+      const same=profileMatchesGrade(profile,g)&&normalizeClassName(profile.className)===className;
+      if($('#gateName'))$('#gateName').value=same?(profile.name||''):'';
+      if($('#gateCode'))$('#gateCode').value=same?(profile.studentCode||''):'';
+    }
+  }
+  function loadStateForProfile(g=grade,p=profile,opts={}){
+    return validStudentProfile(p,g)?STORE.load(g,p.studentId||'',opts):STORE.defaults();
   }
 
   function selectGrade(g){
     grade=Number(g);course=COURSES[grade];if(!course)return;
-    localStorage.setItem('review_active_grade',grade);state=STORE.load(grade);
+    localStorage.setItem('review_active_grade',grade);state=loadStateForProfile(grade,profile);
     applyTheme();renderShell();hideCourseGate();showStudentGate(false);show('home');
   }
   function showCourseGate(){const x=$('#courseGate');x.classList.add('show');x.setAttribute('aria-hidden','false');document.body.classList.add('gate-open');}
   function hideCourseGate(){const x=$('#courseGate');x.classList.remove('show');x.setAttribute('aria-hidden','true');document.body.classList.remove('gate-open');}
   function showStudentGate(force=false){
-    if(!course)return;const missing=!profile.name.trim()||!validClassForGrade(profile.className,grade),x=$('#studentGate');
+    if(!course)return;const missing=!validStudentProfile(profile,grade),x=$('#studentGate');
     if(!force&&!missing){x.classList.remove('show');x.setAttribute('aria-hidden','true');document.body.classList.remove('gate-open');updateStudentBadge();return;}
-    $('#gateName').value=profile.name||'';populateGradeSelect();populateClassSelect(Number($('#gateGrade').value)||grade);$('#gateCode').value=profile.studentCode||'';$('#gateError').textContent='';
+    populateGradeSelect();populateClassSelect(Number($('#gateGrade').value)||grade);populateStudentSelect(Number($('#gateGrade').value)||grade,$('#gateClass').value);$('#gateError').textContent='';
     x.classList.add('show');x.setAttribute('aria-hidden','false');document.body.classList.add('gate-open');
   }
   function saveProfile(){
-    const selectedGrade=Number($('#gateGrade').value),name=$('#gateName').value.trim(),className=normalizeClassName($('#gateClass').value),studentCode=$('#gateCode').value.trim();
+    const selectedGrade=Number($('#gateGrade').value),className=normalizeClassName($('#gateClass').value);
     if(!COURSES[selectedGrade]){$('#gateError').textContent='Vui lòng chọn Khối 10 hoặc Khối 11.';return;}
-    if(!name||!className){$('#gateError').textContent='Vui lòng nhập Họ và tên, chọn Khối và chọn Lớp.';return;}
+    if(!className){$('#gateError').textContent='Vui lòng chọn lớp.';return;}
     if(!validClassForGrade(className,selectedGrade)){$('#gateError').textContent=`Vui lòng chọn đúng lớp thuộc khối ${selectedGrade}.`;return;}
-    grade=selectedGrade;course=COURSES[grade];localStorage.setItem('review_active_grade',grade);state=STORE.load(grade);
-    profile={name,className,studentCode};STORE.saveProfile(profile);applyTheme();hideCourseGate();showStudentGate(false);renderShell();show('home');
+    const roster=rosterForClass(selectedGrade,className);let nextProfile;
+    if(roster.length){
+      const studentId=String($('#gateStudent')?.value||'');const student=roster.find(x=>x.id===studentId);
+      if(!student){$('#gateError').textContent='Vui lòng chọn đúng họ và tên trong danh sách lớp.';return;}
+      nextProfile={grade:selectedGrade,name:student.name,className,studentCode:student.id,studentId:student.id};
+    }else{
+      const name=String($('#gateName')?.value||'').trim(),studentCode=String($('#gateCode')?.value||'').trim();
+      if(!name){$('#gateError').textContent='Vui lòng nhập họ và tên.';return;}
+      nextProfile={grade:selectedGrade,name,className,studentCode,studentId:manualStudentId(selectedGrade,className,name,studentCode)};
+    }
+    const oldProfile=STORE.loadProfile();
+    const migrateLegacy=!oldProfile.studentId&&String(oldProfile.name||'').trim()===nextProfile.name&&normalizeClassName(oldProfile.className)===className;
+    grade=selectedGrade;course=COURSES[grade];localStorage.setItem('review_active_grade',grade);profile=nextProfile;STORE.saveProfile(profile);state=STORE.load(grade,profile.studentId,{migrateLegacy});
+    applyTheme();hideCourseGate();showStudentGate(false);renderShell();show('home');
   }
-  function updateStudentBadge(){const b=$('#studentBadge');b.textContent=profile.name&&profile.className?`👤 ${profile.name} · ${profile.className}`:'👤 Chưa nhập thông tin';}
-  function save(){STORE.save(grade,state);renderStats();renderHomeInsights();renderHomeDashboardPanels();}
+  function updateStudentBadge(){const b=$('#studentBadge');b.textContent=validStudentProfile(profile,grade)?`👤 ${profile.name} · ${profile.className}`:'👤 Chưa chọn học sinh';}
+  function save(){STORE.save(grade,state,profile.studentId||'');renderStats();renderHomeInsights();renderHomeDashboardPanels();}
   function applyTheme(){document.documentElement.dataset.theme=state?.theme==='dark'?'dark':'light';if($('#themeBtn'))$('#themeBtn').textContent=state?.theme==='dark'?'☀️':'🌙';}
 
   function lessonStat(id){return state.lessonStats?.[id]||null;}
@@ -114,7 +167,7 @@
     renderCourseCards();renderStats();renderHomeInsights();renderHomeDashboardPanels();renderTopics();renderLessonsAll();renderPractice();renderFlashcards();renderGuide();updateStudentBadge();
   }
   function gradeProgress(g){
-    const c=COURSES[g],st=STORE.load(g),done=c.lessons.filter(l=>{
+    const c=COURSES[g],st=STORE.load(g,profile.studentId||''),done=c.lessons.filter(l=>{
       const x=st.lessonStats?.[l.id];return (x&&Number.isFinite(x.bestPct)&&x.bestPct>=MASTERY)||(st.completedLessons||[]).includes(Number(l.id));
     }).length;
     return {done,pct:c.lessons.length?Math.round(done/c.lessons.length*100):0,attempted:st.attempted||0};
@@ -388,11 +441,11 @@
     ];
     $('#progressContent').innerHTML=`<div class="section-head"><div><span class="eyebrow">HỒ SƠ NĂNG LỰC · TIN ${grade}</span><h2>${esc(profile.name||'Học sinh')}</h2><p>${esc(profile.className||'Chưa nhập lớp')} · Theo dõi mức thành thạo thay vì chỉ đếm lượt làm.</p></div></div><div class="metrics"><div class="metric"><b>${mastered}/${course.lessons.length}</b><span>Bài thành thạo</span></div><div class="metric"><b>${state.attempted}</b><span>Câu đã làm</span></div><div class="metric"><b>${acc}%</b><span>Độ chính xác</span></div><div class="metric"><b>${best.toFixed(1)}</b><span>Điểm thi thử cao nhất</span></div></div><div class="progress-layout"><div class="panel"><span class="eyebrow">BẢN ĐỒ NĂNG LỰC</span><h3>Theo mức độ nhận thức</h3>${levelHtml}</div><div class="panel"><span class="eyebrow">MINH CHỨNG TRƯỚC – SAU</span><h3>Đánh giá năng lực</h3>${diagnosticComparison()}</div></div><div class="panel"><span class="eyebrow">BẢN ĐỒ BÀI HỌC</span><h3>Trạng thái từng bài</h3><div class="lesson-grid compact-lessons">${course.lessons.map(lessonCard).join('')}</div></div><div class="panel"><span class="eyebrow">ĐỘNG LỰC HỌC TẬP</span><h3>Huy hiệu</h3><div class="badge-grid">${badges.map(b=>`<div class="learning-badge ${b.ok?'earned':''}"><span>${b.icon}</span><div><b>${b.name}</b><small>${b.desc}</small></div></div>`).join('')}</div></div><div class="danger-zone"><b>Đặt lại tiến độ Tin học ${grade}</b><p class="muted">Không xoá thông tin họ tên, chỉ xoá tiến độ/câu cần ôn/lịch sử của khối hiện tại.</p><button class="btn danger" id="resetProgress">Đặt lại tiến độ</button></div>`;
     bindLessonCards($('#progressContent'));if($('#progressDiagnostic'))$('#progressDiagnostic').onclick=startDiagnostic;
-    $('#resetProgress').onclick=()=>{if(confirm('Đặt lại toàn bộ tiến độ khối '+grade+'?')){state=STORE.reset(grade);applyTheme();renderShell();renderProgress();}};show('progress');
+    $('#resetProgress').onclick=()=>{if(confirm('Đặt lại toàn bộ tiến độ khối '+grade+'?')){state=STORE.reset(grade,profile.studentId||'');applyTheme();renderShell();renderProgress();}};show('progress');
   }
 
   function renderGuide(){
-    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v12.6</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li>Nhập Họ tên, <b>chọn Khối 10 hoặc Khối 11</b>, sau đó chọn lớp từ danh sách chuẩn tương ứng.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v12.6 giữ thao tác <b>chọn Khối trước, chọn Lớp sau</b>; danh sách lớp tự thay đổi theo khối. Phiên bản này giữ nguyên cơ chế gửi kết quả về Google Sheets và các logic <b>thành thạo – cá nhân hoá – đánh giá trước/sau</b> để phục vụ minh chứng sáng kiến.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Các trường dữ liệu cũ không bị thay đổi.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
+    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v14.0</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li><b>Chọn Khối → chọn Lớp → chọn đúng Họ và tên</b>. Khối 10 sử dụng danh sách học sinh do giáo viên cung cấp.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v14.0 tổ chức nhận diện theo <b>Khối → Lớp → Họ và tên</b>; học sinh khối 10 chọn trực tiếp từ danh sách lớp do giáo viên cung cấp. Phiên bản này giữ nguyên cơ chế gửi kết quả về Google Sheets và các logic <b>thành thạo – cá nhân hoá – đánh giá trước/sau</b> để phục vụ minh chứng sáng kiến.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Các trường dữ liệu cũ không bị thay đổi.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
   }
 
   function search(q){
@@ -410,7 +463,7 @@
     $('#menuBtn').onclick=()=>$('#navLinks').classList.toggle('open');
     $('#moreBtn').onclick=e=>{e.stopPropagation();$('#moreMenu').classList.toggle('open');$('#moreBtn').setAttribute('aria-expanded',$('#moreMenu').classList.contains('open')?'true':'false');};
     document.addEventListener('click',e=>{if(!e.target.closest('.more-nav'))$('#moreMenu')?.classList.remove('open');});
-    $('#themeBtn').onclick=()=>{if(!state)return;state.theme=state.theme==='dark'?'light':'dark';save();applyTheme()};$('#studentBadge').onclick=()=>showStudentGate(true);$('#gateGrade').onchange=e=>{populateClassSelect(Number(e.target.value));$('#gateError').textContent='';};$('#gateSaveBtn').onclick=saveProfile;
+    $('#themeBtn').onclick=()=>{if(!state)return;state.theme=state.theme==='dark'?'light':'dark';save();applyTheme()};$('#studentBadge').onclick=()=>showStudentGate(true);$('#gateGrade').onchange=e=>{populateClassSelect(Number(e.target.value));populateStudentSelect(Number(e.target.value),$('#gateClass').value);$('#gateError').textContent='';};$('#gateClass').onchange=e=>{populateStudentSelect(Number($('#gateGrade').value),e.target.value);$('#gateError').textContent='';};if($('#gateStudent'))$('#gateStudent').onchange=()=>{$('#gateError').textContent='';};$('#gateSaveBtn').onclick=saveProfile;
     $('#courseBadge').onclick=showCourseGate;$('#switchCourseBtn').onclick=showCourseGate;$$('.course-choice').forEach(b=>b.onclick=()=>selectGrade(b.dataset.grade));
     $('#startBtn').onclick=()=>show('lessons');$('#adaptiveBtn').onclick=startAdaptive;$('#examBtn').onclick=startExam;$('#diagnosticBtn').onclick=startDiagnostic;$('#wrongBtn').onclick=renderWrong;$('#searchInput').addEventListener('input',e=>search(e.target.value));
   }

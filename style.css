@@ -625,3 +625,13 @@ body{line-height:1.6}.panel-title-row h3{letter-spacing:-.01em}.text-link{line-h
   .course-card-copy h2{font-size:20px}.course-card-copy p{font-size:10.3px;line-height:1.45}.course-progress-label{font-size:9px}.course-continue{font-size:10px}
   .panel-title-row h3{font-size:13.5px}.mini-row-v126 b,.personal-row b{font-size:11px}.mini-row-v126 small,.personal-row small{font-size:9px}
 }
+
+/* v14.0 · Quản lý học sinh theo Khối → Lớp → Họ tên */
+.roster-gate-card{width:min(560px,100%)}
+.gate-steps{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.gate-steps span{font-size:12px;font-weight:850;color:var(--text);padding:5px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.gate-steps i{font-style:normal;color:var(--muted);font-weight:900}
+#gateRosterWrap[hidden],#gateManualWrap[hidden]{display:none!important}
+#gateStudent.text-input{font-weight:700}
+.roster-gate-card .field-help{text-align:left!important}
+@media(max-width:560px){.gate-steps{gap:5px}.gate-steps span{font-size:11px;padding:4px 7px}.roster-gate-card{padding:20px!important}}

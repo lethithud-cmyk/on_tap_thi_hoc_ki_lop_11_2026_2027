@@ -47,7 +47,7 @@ function buildSummary_(grade, className){
   const students=new Set(), lessonMap={}, levels={NB:{right:0,total:0},TH:{right:0,total:0},VD:{right:0,total:0},VDC:{right:0,total:0}};
   let sumPct=0,sumScore=0,nPct=0,nScore=0,pre=[],post=[];
   rows.forEach(r=>{
-    const name=String(val(r,'Họ và tên')).trim(),cls=String(val(r,'Lớp')).trim();if(name)students.add((name+'|'+cls).toLowerCase());
+    const name=String(val(r,'Họ và tên')).trim(),cls=String(val(r,'Lớp')).trim(),studentCode=String(val(r,'Mã học sinh / STT')).trim();if(name||studentCode)students.add(((studentCode||name)+'|'+cls).toLowerCase());
     const pct=Number(val(r,'Tỉ lệ %'));if(Number.isFinite(pct)){sumPct+=pct;nPct++;}
     const score=Number(val(r,'Điểm /10'));if(Number.isFinite(score)){sumScore+=score;nScore++;}
     [['NB','NB đúng','NB tổng'],['TH','TH đúng','TH tổng'],['VD','VD đúng','VD tổng'],['VDC','VDC đúng','VDC tổng']].forEach(x=>{const a=Number(val(r,x[1])),b=Number(val(r,x[2]));if(Number.isFinite(a)&&Number.isFinite(b)){levels[x[0]].right+=a;levels[x[0]].total+=b;}});

@@ -12,9 +12,3 @@
 ## Phạm vi khóa
 
 Không thay đổi chức năng, ngân hàng câu hỏi, cấu trúc dữ liệu, khóa localStorage, Apps Script, Đánh giá năng lực, Luyện theo gợi ý, hồ sơ học tập, NB–TH–VD–VDC, cơ chế câu sai 0/2→1/2→2/2, Thi thử, Teacher Dashboard hoặc dữ liệu Tin 10/Tin 11.
-
-## Dashboard hotfix
-- Sửa xung đột tên `status` với thuộc tính có sẵn của trình duyệt, để trạng thái tải/lỗi hiển thị đúng.
-- Bổ sung thông báo kiểm tra triển khai Apps Script khi endpoint không trả `mode=summary`.
-- Khi chọn một lớp cụ thể mà không có dữ liệu theo cột `Khối`, Dashboard tự thử đọc theo `Lớp` để tương thích các dòng dữ liệu lịch sử chưa có cột Khối.
-- Không thay `app.js`, `storage.js`, ngân hàng câu hỏi, cấu trúc dữ liệu hoặc Apps Script.
