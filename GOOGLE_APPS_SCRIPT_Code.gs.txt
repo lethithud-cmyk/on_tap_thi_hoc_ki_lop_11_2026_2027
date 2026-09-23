@@ -1,36 +1,199 @@
 const SHEET_NAME = 'Ket_qua_hoc_tap';
+const STUDENT_SHEET = 'Hoc_sinh';
+const TEST_SHEET = 'Kiem_tra';
+const ATTEMPT_SHEET = 'Luot_kiem_tra';
+const AUTH_SECRET_KEY = 'V141_AUTH_SECRET';
+const AUTH_DAYS = 30;
 
 const BASE_HEADERS = [
   'Thời gian nhận','Họ và tên','Lớp','Mã học sinh / STT','Loại bài','Tên bài / chế độ','Điểm /10','Số câu đúng','Tổng số câu','Tỉ lệ %','Số câu đã trả lời','Thời gian làm (giây)','NB đúng','NB tổng','TH đúng','TH tổng','VD đúng','VD tổng','Kết quả theo chủ đề','Mã lượt làm','Mã thiết bị','Thời điểm nộp từ trình duyệt','Trang gửi','Trình duyệt'
 ];
 const EXTRA_HEADERS = ['Khối','VDC đúng','VDC tổng','Trạng thái học tập','Mức cần củng cố','Giai đoạn đánh giá'];
 const HEADERS = BASE_HEADERS.concat(EXTRA_HEADERS);
+const STUDENT_HEADERS = ['Khối','Lớp','Mã học sinh','Họ và tên','Mã truy cập','Kích hoạt'];
+const TEST_HEADERS = ['Khối','Lớp','Mã bài kiểm tra','Tên bài kiểm tra','Thời lượng phút','Trạng thái','Mở từ','Đóng lúc','Số lượt tối đa'];
+const ATTEMPT_HEADERS = ['Mã lượt','Khối','Lớp','Mã học sinh','Mã bài kiểm tra','Bắt đầu','Hết hạn','Trạng thái','Nộp lúc','Mã câu hỏi'];
+const DEFAULT_STUDENTS = [["10","10CB1","10CB1-001","Nguyễn Khánh Đông"],["10","10CB1","10CB1-002","Trịnh Thu Oanh"],["10","10CB1","10CB1-003","Nguyễn Ngọc Trâm"],["10","10CB1","10CB1-004","Nguyễn Thị Như Quỳnh"],["10","10CB1","10CB1-005","Hồ Ngọc Vân Anh"],["10","10CB1","10CB1-006","Nguyễn Nhựt Hào"],["10","10CB1","10CB1-007","Trần Minh Khương"],["10","10CB1","10CB1-008","Nguyễn Thị Ánh Thơ"],["10","10CB1","10CB1-009","Trần Nguyễn Kim Ngân"],["10","10CB1","10CB1-010","Nguyễn Thị Thanh Thảo"],["10","10CB1","10CB1-011","Giang Lê Hoàng Khôi"],["10","10CB1","10CB1-012","Nguyễn Quỳnh Thư"],["10","10CB1","10CB1-013","Nguyễn Đăng Khôi"],["10","10CB1","10CB1-014","Lê Thị Quế Trân"],["10","10CB1","10CB1-015","Nguyễn Huỳnh Thị Tuyết Trinh"],["10","10CB1","10CB1-016","Nguyễn Bảo Trâm"],["10","10CB1","10CB1-017","Nguyễn Quốc Khánh"],["10","10CB1","10CB1-018","Đoàn Minh Nhật"],["10","10CB1","10CB1-019","Phan Thị Thùy Dương"],["10","10CB1","10CB1-020","Lê Thị Diễm Xuân"],["10","10CB1","10CB1-021","Trần Ngọc Tiên"],["10","10CB1","10CB1-022","Võ Nguyễn Thiên Kim"],["10","10CB1","10CB1-023","Đỗ Như Ý"],["10","10CB1","10CB1-024","Phạm Đào Kiều Mi"],["10","10CB1","10CB1-025","Lương Ngọc Kim Hạnh"],["10","10CB1","10CB1-026","Nguyễn Thị Mỹ Quyên"],["10","10CB1","10CB1-027","Phạm Nhật Huy"],["10","10CB1","10CB1-028","Lại Thị Như Ý"],["10","10CB1","10CB1-029","Nguyễn Quốc Đạt"],["10","10CB1","10CB1-030","Lê Nguyễn Thị Huế Anh"],["10","10CB1","10CB1-031","Huỳnh Thanh Sơn"],["10","10CB1","10CB1-032","Trương Nguyễn Ngọc Trinh"],["10","10CB1","10CB1-033","Bùi Nguyễn Như Ý"],["10","10CB1","10CB1-034","Phạm Như Ý"],["10","10CB1","10CB1-035","Nguyễn Minh Tuấn"],["10","10CB1","10CB1-036","Nguyễn Văn Gia Tường"],["10","10CB2","10CB2-001","Nguyễn Lê Đinh"],["10","10CB2","10CB2-002","Nguyễn Thị Mỹ Diện"],["10","10CB2","10CB2-003","Nguyễn Hoàng Long"],["10","10CB2","10CB2-004","Lương Nguyễn Anh Duy"],["10","10CB2","10CB2-005","Đoàn Phước Tây"],["10","10CB2","10CB2-006","Bùi Trần Thái Bảo"],["10","10CB2","10CB2-007","Nguyễn Lê Minh Anh"],["10","10CB2","10CB2-008","Nguyễn Đăng Khôi"],["10","10CB2","10CB2-009","Nguyễn Thị Trâm Anh"],["10","10CB2","10CB2-010","Phạm Lê Minh Thắng"],["10","10CB2","10CB2-011","Nguyễn Minh Văn"],["10","10CB2","10CB2-012","Trần Thị Như Ý"],["10","10CB2","10CB2-013","Phạm Thị Ngọc Như"],["10","10CB2","10CB2-014","Trần Thị Thùy Trang"],["10","10CB2","10CB2-015","Nguyễn Đăng Khôi"],["10","10CB2","10CB2-016","Phạm Thái Thanh Tâm"],["10","10CB2","10CB2-017","Nguyễn Võ Thị Bích Trâm"],["10","10CB2","10CB2-018","Đỗ Thị Cẩm Ly"],["10","10CB2","10CB2-019","Bùi Phi Phi"],["10","10CB2","10CB2-020","Trần Vũ Quyền"],["10","10CB2","10CB2-021","Lê Hoàng Nhật"],["10","10CB2","10CB2-022","Lương Thanh Nhật Lâm"],["10","10CB2","10CB2-023","Nguyễn Huỳnh Ngọc Hân"],["10","10CB2","10CB2-024","Nguyễn Văn Tân"],["10","10CB2","10CB2-025","Phạm Công Vinh"],["10","10CB2","10CB2-026","Nguyễn Văn Nhựt"],["10","10CB2","10CB2-027","Nguyễn Nhựt Hào"],["10","10CB2","10CB2-028","Nguyễn Quy Tường"],["10","10CB2","10CB2-029","Đặng Ngọc Thái"],["10","10CB2","10CB2-030","Đỗ Văn Chí Khanh"],["10","10CB3","10CB3-001","Lê Nhật Anh"],["10","10CB3","10CB3-002","Nguyễn Hoàng Duy"],["10","10CB3","10CB3-003","Nguyễn Minh Duy"],["10","10CB3","10CB3-004","Trần Ánh Dương"],["10","10CB3","10CB3-005","Phạm Hải Đăng"],["10","10CB3","10CB3-006","Phan Thị Ngọc Giàu"],["10","10CB3","10CB3-007","Huỳnh Thị Ngọc Huyền"],["10","10CB3","10CB3-008","Đồng Chấn Khanh"],["10","10CB3","10CB3-009","Nguyễn Quốc Kiệt"],["10","10CB3","10CB3-010","Trần Quốc Bảo"],["10","10CB3","10CB3-011","Phan Văn Quốc Kiệt"],["10","10CB3","10CB3-012","Nguyễn Thị Mỹ Lệ"],["10","10CB3","10CB3-013","Nguyễn Thị Mỹ Liên"],["10","10CB3","10CB3-014","Ngô Thị Yến Linh"],["10","10CB3","10CB3-015","Nguyễn Thị Hà My"],["10","10CB3","10CB3-016","Phạm Nguyễn Thảo My"],["10","10CB3","10CB3-017","Trần Thị Ngọc Ngân"],["10","10CB3","10CB3-018","Phạm Khánh Ngọc"],["10","10CB3","10CB3-019","Mai Nhật Nhật"],["10","10CB3","10CB3-020","Bùi Thị Ngọc Nhiên"],["10","10CB3","10CB3-021","Bùi Thị Hồng Nhung"],["10","10CB3","10CB3-022","Cao Phi Nhung"],["10","10CB3","10CB3-023","Trần Thị Yến Pha"],["10","10CB3","10CB3-024","Võ Văn Phúc"],["10","10CB3","10CB3-025","Lê Nguyễn Như Quỳnh"],["10","10CB3","10CB3-026","Đồng Phước Thắng"],["10","10CB3","10CB3-027","Mai Quốc Thịnh"],["10","10CB3","10CB3-028","Nguyễn Quốc Thịnh"],["10","10CB3","10CB3-029","Nguyễn Thị Bảo Thy"],["10","10CB3","10CB3-030","Nguyễn Thị Cẩm Tiên"],["10","10CB3","10CB3-031","Huỳnh Ngọc Tiên"],["10","10CB3","10CB3-032","Lê Phước Tình"],["10","10CB3","10CB3-033","Trương Thảo Trang"],["10","10CB3","10CB3-034","Trần Minh Trí"],["10","10CB3","10CB3-035","La Nguyễn Sơn Tuyền"],["10","10CB3","10CB3-036","Huỳnh Thị Cát Tường"],["10","10CB3","10CB3-037","Bùi Hoàng Viên"],["10","10CB3","10CB3-038","Lê Hà Hoàng Viễn"],["10","10CB3","10CB3-039","Bùi Lê Tường Vy"],["10","10CB3","10CB3-040","Trần Thị Khánh Vy"],["10","10CB3","10CB3-041","Ngô Nguyễn Gia Tường"],["10","10CB3","10CB3-042","Phạm Nhật Huy"],["10","10CB3","10CB3-043","Phạm Trung Thiên"],["10","10CB3","10CB3-044","Nguyễn Thị Kim Quyên"],["10","10CB3","10CB3-045","Nguyễn Thị Bích Tuyền"],["10","10CB3","10CB3-046","Lê Minh Hùng"],["10","10CB4","10CB4-001","Tô Mỹ Duyên"],["10","10CB4","10CB4-002","Lê Hải Đăng"],["10","10CB4","10CB4-003","Trần Thế Định"],["10","10CB4","10CB4-004","Lê Hồ Phúc Đức"],["10","10CB4","10CB4-005","Nguyễn Nhựt Hào"],["10","10CB4","10CB4-006","Bùi Ngọc Hân"],["10","10CB4","10CB4-007","Lương Thị Trúc Hân"],["10","10CB4","10CB4-008","Nguyễn Thị Bảo Hân"],["10","10CB4","10CB4-009","Nguyễn Quốc Hùng"],["10","10CB4","10CB4-010","Nguyễn Khắc Huy"],["10","10CB4","10CB4-011","Trương Nhựt Huy"],["10","10CB4","10CB4-012","Đoàn Hoàng Khải"],["10","10CB4","10CB4-013","Trương Hoàng Khen"],["10","10CB4","10CB4-014","Đỗ Gia Kiệt"],["10","10CB4","10CB4-015","Nguyễn Minh Kiệt"],["10","10CB4","10CB4-016","Nguyễn Tường Lam"],["10","10CB4","10CB4-017","Lê Hoài Linh"],["10","10CB4","10CB4-018","Nguyễn Ngọc Thùy Linh"],["10","10CB4","10CB4-019","Châu Hồng My"],["10","10CB4","10CB4-020","Nguyễn Thị Như Ngọc"],["10","10CB4","10CB4-021","Nguyễn Trọng Nhân"],["10","10CB4","10CB4-022","Lê Hoài Nhớ"],["10","10CB4","10CB4-023","Lê Hoài Phúc"],["10","10CB4","10CB4-024","Lê Như Quỳnh"],["10","10CB4","10CB4-025","Lê Hoàng Thiện"],["10","10CB4","10CB4-026","Nguyễn Thị Ánh Thơ"],["10","10CB4","10CB4-027","Trần Quốc Thuận"],["10","10CB4","10CB4-028","Mai Thị Mỹ Thụy"],["10","10CB4","10CB4-029","Lê Hoài Thương"],["10","10CB4","10CB4-030","Lê Thị Cẩm Tiên"],["10","10CB4","10CB4-031","Trần Hoàng Tĩnh"],["10","10CB4","10CB4-032","Lê Thanh Trúc"],["10","10CB4","10CB4-033","Nguyễn Ngọc Tuyền"],["10","10CB4","10CB4-034","Đoàn Duy Tường"],["10","10CB4","10CB4-035","Lê Gia Tường"],["10","10CB4","10CB4-036","Nguyễn Văn Duy Tường"],["10","10CB4","10CB4-037","Nguyễn Phạm Thảo Vi"],["10","10CB4","10CB4-038","Nguyễn Thị Yến Vy"],["10","10CB4","10CB4-039","Võ Thị Ngọc Vy"],["10","10CB4","10CB4-040","Hồ Ngọc Như Ý"],["10","10CB4","10CB4-041","Nguyễn Hoàng Yên"],["10","10CB4","10CB4-042","Đoàn Nhựt Yến"],["10","10CB4","10CB4-043","Nguyễn Ngọc Yến"],["10","10CB4","10CB4-044","Nguyễn Thị Gia Bảo"],["10","10CB4","10CB4-045","Nguyễn Minh Đăng"],["10","10CB4","10CB4-046","Mai Trường Lam"],["10","10CB4","10CB4-047","Huỳnh Thị Phúc Khiêm"]];
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Ôn tập v14.1')
+    .addItem('Khởi tạo/đồng bộ bảo mật', 'setupV141')
+    .addItem('Hướng dẫn mở lại lượt làm', 'showResetHelpV141')
+    .addToUi();
+}
+
+function setupV141() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const studentSheet = getOrCreateSheet_(ss, STUDENT_SHEET, STUDENT_HEADERS);
+  const testSheet = getOrCreateSheet_(ss, TEST_SHEET, TEST_HEADERS);
+  getOrCreateSheet_(ss, ATTEMPT_SHEET, ATTEMPT_HEADERS);
+  const resultSheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  ensureHeaders_(resultSheet);
+  ensureAuthSecret_();
+
+  const existing = studentSheet.getLastRow() > 1 ? studentSheet.getRange(2,1,studentSheet.getLastRow()-1,STUDENT_HEADERS.length).getValues() : [];
+  const byId = new Map();
+  const usedCodes = new Set(existing.map(r=>String(r[4]||'').trim()).filter(Boolean));
+  existing.forEach((r,i)=>byId.set(String(r[2]||'').trim(), {row:i+2, values:r}));
+  DEFAULT_STUDENTS.forEach(r=>{
+    const id = r[2];
+    const found = byId.get(id);
+    if (found) {
+      const code = String(found.values[4]||'').trim() || randomUniqueCode_(usedCodes);
+      usedCodes.add(code);
+      studentSheet.getRange(found.row,1,1,6).setValues([[r[0],r[1],r[2],r[3],code, found.values[5] === '' ? 'CÓ' : found.values[5]]]);
+    } else {
+      const code=randomUniqueCode_(usedCodes); usedCodes.add(code);
+      studentSheet.appendRow([r[0],r[1],r[2],r[3],code,'CÓ']);
+    }
+  });
+  studentSheet.setFrozenRows(1);
+  studentSheet.getRange(1,1,1,STUDENT_HEADERS.length).setFontWeight('bold');
+
+  const classes = ['10CB1','10CB2','10CB3','10CB4'];
+  const tests = [
+    ['g10-diagnostic-pre','Đánh giá năng lực đầu vào',15],
+    ['g10-diagnostic-post','Đánh giá lại sau ôn tập',15],
+    ['g10-exam','Thi thử Tin học 10',45]
+  ];
+  const testValues = testSheet.getLastRow() > 1 ? testSheet.getRange(2,1,testSheet.getLastRow()-1,TEST_HEADERS.length).getValues() : [];
+  const testKeys = new Set(testValues.map(r=>`${String(r[0])}|${String(r[1])}|${String(r[2])}`));
+  classes.forEach(cls=>tests.forEach(t=>{
+    const key = `10|${cls}|${t[0]}`;
+    if (!testKeys.has(key)) testSheet.appendRow(['10',cls,t[0],t[1],t[2],'MỞ','','',1]);
+  }));
+  testSheet.setFrozenRows(1);
+  testSheet.getRange(1,1,1,TEST_HEADERS.length).setFontWeight('bold');
+
+  SpreadsheetApp.getUi().alert('Đã khởi tạo v14.1. Không xóa dữ liệu cũ. Hãy mở sheet "Hoc_sinh" để xem mã truy cập và sheet "Kiem_tra" để MỞ/KHÓA bài theo lớp.');
+}
+
+function showResetHelpV141() {
+  SpreadsheetApp.getUi().alert('Để mở lại 1 lượt làm: vào sheet "Luot_kiem_tra", tìm đúng học sinh + mã bài, đổi cột Trạng thái của lượt cũ thành RESET. Hệ thống sẽ cho phép tạo lượt mới nhưng vẫn giữ lịch sử cũ.');
+}
 
 function doGet(e) {
-  const mode = String((e && e.parameter && e.parameter.mode) || 'health');
-  if (mode !== 'summary') {
-    return ContentService.createTextOutput('Bộ thu kết quả Tin học 10 & 11 đang hoạt động.').setMimeType(ContentService.MimeType.TEXT);
-  }
-  const grade = String((e.parameter.grade || '')).trim();
-  const className = String((e.parameter.className || '')).trim().toLowerCase();
-  const callback = String((e.parameter.callback || '')).replace(/[^a-zA-Z0-9_.$]/g,'');
-  const data = buildSummary_(grade, className);
-  const json = JSON.stringify(data);
-  if (callback) return ContentService.createTextOutput(callback + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+  const p = (e && e.parameter) || {};
+  const mode = String(p.mode || 'health');
+  if (mode === 'summary') return jsonp_(buildSummary_(String(p.grade||'').trim(), String(p.className||'').trim().toLowerCase()), p.callback);
+  if (mode === 'auth') return jsonp_(authStudent_(p), p.callback);
+  if (mode === 'beginTest') return jsonp_(beginTest_(p), p.callback);
+  return ContentService.createTextOutput('Bộ thu kết quả Tin học 10 & 11 v14.1 đang hoạt động.').setMimeType(ContentService.MimeType.TEXT);
 }
 
 function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     let p={}; try{p=JSON.parse((e&&e.parameter&&e.parameter.payload)||'{}');}catch(err){p={};}
+    const rosterProtected = String(p.grade||'') === '10' && /^10CB[1-4]$/i.test(String(p.className||''));
+    if (rosterProtected) {
+      const auth = validateAuthToken_(p.authToken);
+      if (!auth.ok || auth.sid !== String(p.studentCode||'') || auth.cls !== String(p.className||'').toUpperCase()) return text_('AUTH_DENIED');
+    }
+    if (p.officialTestId) {
+      const official = finalizeAttempt_(p);
+      if (!official.ok) return text_('TEST_DENIED:' + official.message);
+    }
     const ss=SpreadsheetApp.getActiveSpreadsheet(); let sh=ss.getSheetByName(SHEET_NAME); if(!sh)sh=ss.insertSheet(SHEET_NAME);
     ensureHeaders_(sh);
     sh.appendRow([
       new Date(),clean(p.studentName),clean(p.className),clean(p.studentCode),clean(p.sessionType),clean(p.quizTitle),numberOrBlank(p.score10),numberOrBlank(p.correct),numberOrBlank(p.total),numberOrBlank(p.percent),numberOrBlank(p.answered),numberOrBlank(p.durationSeconds),numberOrBlank(p.nbCorrect),numberOrBlank(p.nbTotal),numberOrBlank(p.thCorrect),numberOrBlank(p.thTotal),numberOrBlank(p.vdCorrect),numberOrBlank(p.vdTotal),clean(p.topicSummary),clean(p.attemptId),clean(p.deviceId),clean(p.submittedAt),clean(p.pageUrl),clean(p.userAgent),clean(p.grade),numberOrBlank(p.vdcCorrect),numberOrBlank(p.vdcTotal),clean(p.learningStatus),clean(p.weakestLevel),clean(p.diagnosticPhase)
     ]);
-    return ContentService.createTextOutput('OK').setMimeType(ContentService.MimeType.TEXT);
+    return text_('OK');
   } finally { lock.releaseLock(); }
+}
+
+function authStudent_(p) {
+  const grade=String(p.grade||'').trim(), cls=String(p.className||'').trim().toUpperCase(), sid=String(p.studentId||'').trim(), code=String(p.accessCode||'').trim();
+  if (!grade || !cls || !sid || !/^\d{6}$/.test(code)) return {ok:false,message:'Vui lòng nhập đúng mã truy cập 6 chữ số.'};
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STUDENT_SHEET);
+  if (!sh || sh.getLastRow()<2) return {ok:false,message:'Hệ thống chưa được giáo viên khởi tạo danh sách bảo mật.'};
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,STUDENT_HEADERS.length).getValues();
+  const row=rows.find(r=>String(r[0])===grade && String(r[1]).trim().toUpperCase()===cls && String(r[2]).trim()===sid);
+  if (!row) return {ok:false,message:'Học sinh không thuộc danh sách được phép của lớp này.'};
+  if (String(row[5]||'CÓ').trim().toUpperCase()==='KHÔNG') return {ok:false,message:'Tài khoản học sinh đang bị khóa.'};
+  if (String(row[4]||'').trim()!==code) return {ok:false,message:'Mã truy cập không đúng.'};
+  const exp=Date.now()+AUTH_DAYS*24*60*60*1000;
+  return {ok:true,token:issueAuthToken_(grade,cls,sid,exp),expiresAt:exp,studentName:String(row[3]||'')};
+}
+
+function beginTest_(p) {
+  const auth=validateAuthToken_(p.authToken);
+  if (!auth.ok) return {ok:false,message:'Phiên xác thực đã hết hạn. Vui lòng nhập lại mã truy cập.'};
+  const grade=String(p.grade||'').trim(), cls=String(p.className||'').trim().toUpperCase(), sid=String(p.studentId||'').trim(), testId=String(p.testId||'').trim();
+  if (auth.g!==grade || auth.cls!==cls || auth.sid!==sid) return {ok:false,message:'Thông tin học sinh hoặc lớp không khớp.'};
+  const cfg=findTestConfig_(grade,cls,testId);
+  if (!cfg) return {ok:false,message:'Bài kiểm tra chưa được giáo viên cấu hình cho lớp này.'};
+  const now=new Date();
+  if (String(cfg.status||'').trim().toUpperCase()!=='MỞ') return {ok:false,message:'Bài kiểm tra hiện đang KHÓA.'};
+  if (cfg.openFrom && now.getTime() < cfg.openFrom.getTime()) return {ok:false,message:'Chưa đến thời gian mở bài kiểm tra.'};
+  if (cfg.closeAt && now.getTime() > cfg.closeAt.getTime()) return {ok:false,message:'Đã hết thời gian được phép bắt đầu bài kiểm tra.'};
+
+  const sh=getOrCreateSheet_(SpreadsheetApp.getActiveSpreadsheet(),ATTEMPT_SHEET,ATTEMPT_HEADERS);
+  const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,ATTEMPT_HEADERS.length).getValues():[];
+  const relevant=rows.map((r,i)=>({r,row:i+2})).filter(x=>String(x.r[1])===grade && String(x.r[2]).trim().toUpperCase()===cls && String(x.r[3]).trim()===sid && String(x.r[4]).trim()===testId && String(x.r[7]).trim().toUpperCase()!=='RESET');
+  const active=[...relevant].reverse().find(x=>String(x.r[7]).trim().toUpperCase()==='ĐANG LÀM');
+  if (active) {
+    const deadline=asDate_(active.r[6]);
+    if (deadline && now.getTime() < deadline.getTime()) {
+      return {ok:true,resume:true,attemptId:String(active.r[0]),remainingSeconds:Math.max(1,Math.ceil((deadline.getTime()-now.getTime())/1000)),elapsedSeconds:Math.max(0,Math.floor((now.getTime()-asDate_(active.r[5]).getTime())/1000)),questionIds:parseQuestionIds_(active.r[9])};
+    }
+    sh.getRange(active.row,8).setValue('HẾT GIỜ');
+    return {ok:false,message:'Lượt làm trước đã hết thời gian. Bài kiểm tra chỉ được thực hiện một lượt chính thức.'};
+  }
+  if (relevant.some(x=>['ĐÃ NỘP','HẾT GIỜ'].includes(String(x.r[7]).trim().toUpperCase()))) return {ok:false,message:'Em đã hoàn thành hoặc đã hết thời gian ở bài kiểm tra này. Không thể tạo lượt mới.'};
+  const maxAttempts=Math.max(1,Number(cfg.maxAttempts)||1);
+  if (relevant.length>=maxAttempts) return {ok:false,message:'Đã đủ số lượt làm được phép.'};
+  const mins=Math.max(1,Number(cfg.durationMinutes)||15), deadline=new Date(now.getTime()+mins*60*1000), attemptId=Utilities.getUuid();
+  let qids=[]; try{qids=JSON.parse(String(p.questionIds||'[]'));if(!Array.isArray(qids))qids=[];}catch(err){qids=[];}
+  sh.appendRow([attemptId,grade,cls,sid,testId,now,deadline,'ĐANG LÀM','',JSON.stringify(qids)]);
+  return {ok:true,resume:false,attemptId,remainingSeconds:mins*60,elapsedSeconds:0,questionIds:qids};
+}
+
+function finalizeAttempt_(p) {
+  const auth=validateAuthToken_(p.authToken);
+  if (!auth.ok) return {ok:false,message:'Phiên xác thực không hợp lệ.'};
+  const attemptId=String(p.officialAttemptId||''), testId=String(p.officialTestId||''), sid=String(p.studentCode||'');
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ATTEMPT_SHEET);
+  if (!sh || sh.getLastRow()<2) return {ok:false,message:'Không tìm thấy lượt làm chính thức.'};
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,ATTEMPT_HEADERS.length).getValues();
+  const idx=rows.findIndex(r=>String(r[0])===attemptId && String(r[3])===sid && String(r[4])===testId);
+  if (idx<0) return {ok:false,message:'Lượt làm không khớp.'};
+  const row=rows[idx], status=String(row[7]).trim().toUpperCase();
+  if (status==='ĐÃ NỘP') return {ok:false,message:'Lượt làm này đã được ghi nhận trước đó.'};
+  if (status==='RESET') return {ok:false,message:'Lượt làm đã được giáo viên mở lại; vui lòng bắt đầu lượt mới.'};
+  const deadline=asDate_(row[6]), now=new Date();
+  if (deadline && now.getTime()>deadline.getTime()+120000) { sh.getRange(idx+2,8).setValue('HẾT GIỜ'); return {ok:false,message:'Kết quả gửi quá thời hạn cho phép.'}; }
+  sh.getRange(idx+2,8).setValue('ĐÃ NỘP'); sh.getRange(idx+2,9).setValue(now);
+  return {ok:true};
+}
+
+function findTestConfig_(grade,cls,testId) {
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEST_SHEET); if(!sh||sh.getLastRow()<2)return null;
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,TEST_HEADERS.length).getValues();
+  const r=rows.find(r=>String(r[0])===grade && String(r[1]).trim().toUpperCase()===cls && String(r[2]).trim()===testId); if(!r)return null;
+  return {durationMinutes:Number(r[4])||15,status:String(r[5]||''),openFrom:asDate_(r[6]),closeAt:asDate_(r[7]),maxAttempts:Number(r[8])||1};
+}
+
+function issueAuthToken_(grade,cls,sid,exp) {
+  const payload=JSON.stringify({g:String(grade),cls:String(cls).toUpperCase(),sid:String(sid),exp:Number(exp)});
+  const body=Utilities.base64EncodeWebSafe(payload,Utilities.Charset.UTF_8);
+  const sig=Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body,ensureAuthSecret_()));
+  return body+'.'+sig;
+}
+function validateAuthToken_(token) {
+  try {
+    const parts=String(token||'').split('.'); if(parts.length!==2)return {ok:false};
+    const expected=Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(parts[0],ensureAuthSecret_()));
+    if(expected!==parts[1])return {ok:false};
+    const data=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());
+    if(!data.exp || Date.now()>Number(data.exp))return {ok:false};
+    return {ok:true,g:String(data.g),cls:String(data.cls).toUpperCase(),sid:String(data.sid),exp:Number(data.exp)};
+  } catch(err) { return {ok:false}; }
+}
+function ensureAuthSecret_() {
+  const props=PropertiesService.getScriptProperties(); let s=props.getProperty(AUTH_SECRET_KEY);
+  if(!s){s=Utilities.getUuid()+Utilities.getUuid();props.setProperty(AUTH_SECRET_KEY,s);} return s;
 }
 
 function buildSummary_(grade, className){
@@ -39,11 +202,7 @@ function buildSummary_(grade, className){
   ensureHeaders_(sh);
   const values=sh.getDataRange().getValues(), headers=values.shift(), idx={};headers.forEach((h,i)=>idx[String(h).trim()]=i);
   const val=(row,h)=>idx[h]===undefined?'':row[idx[h]];
-  const rows=values.filter(r=>{
-    if(grade && String(val(r,'Khối')).trim()!==grade) return false;
-    if(className && String(val(r,'Lớp')).trim().toLowerCase()!==className) return false;
-    return true;
-  });
+  const rows=values.filter(r=>{ if(grade && String(val(r,'Khối')).trim()!==grade) return false; if(className && String(val(r,'Lớp')).trim().toLowerCase()!==className) return false; return true; });
   const students=new Set(), lessonMap={}, levels={NB:{right:0,total:0},TH:{right:0,total:0},VD:{right:0,total:0},VDC:{right:0,total:0}};
   let sumPct=0,sumScore=0,nPct=0,nScore=0,pre=[],post=[];
   rows.forEach(r=>{
@@ -53,8 +212,7 @@ function buildSummary_(grade, className){
     [['NB','NB đúng','NB tổng'],['TH','TH đúng','TH tổng'],['VD','VD đúng','VD tổng'],['VDC','VDC đúng','VDC tổng']].forEach(x=>{const a=Number(val(r,x[1])),b=Number(val(r,x[2]));if(Number.isFinite(a)&&Number.isFinite(b)){levels[x[0]].right+=a;levels[x[0]].total+=b;}});
     const type=String(val(r,'Loại bài')),title=String(val(r,'Tên bài / chế độ'));
     if((type==='lesson'||type==='lesson-all')&&title){const x=lessonMap[title]||(lessonMap[title]={sum:0,n:0});if(Number.isFinite(pct)){x.sum+=pct;x.n++;}}
-    const phase=String(val(r,'Giai đoạn đánh giá')||'');
-    if(phase==='pre'&&Number.isFinite(pct))pre.push(pct);if(phase==='post'&&Number.isFinite(pct))post.push(pct);
+    const phase=String(val(r,'Giai đoạn đánh giá')||''); if(phase==='pre'&&Number.isFinite(pct))pre.push(pct);if(phase==='post'&&Number.isFinite(pct))post.push(pct);
   });
   const levelOut={};Object.keys(levels).forEach(k=>levelOut[k]={...levels[k],pct:levels[k].total?Math.round(levels[k].right/levels[k].total*100):0});
   const weakLessons=Object.entries(lessonMap).map(([title,x])=>({title,attempts:x.n,avgPercent:x.n?Math.round(x.sum/x.n):0})).filter(x=>x.attempts>0).sort((a,b)=>a.avgPercent-b.avgPercent).slice(0,8);
@@ -62,10 +220,14 @@ function buildSummary_(grade, className){
   return {ok:true,grade,className,students:students.size,attempts:rows.length,avgPercent:nPct?Math.round(sumPct/nPct):0,avgScore:nScore?Math.round(sumScore/nScore*10)/10:0,levels:levelOut,weakLessons,diagnostic:{preAvg:avg(pre),postAvg:avg(post),delta:(pre.length&&post.length)?avg(post)-avg(pre):null,preCount:pre.length,postCount:post.length}};
 }
 
-function ensureHeaders_(sh){
-  if(sh.getLastRow()===0){sh.getRange(1,1,1,HEADERS.length).setValues([HEADERS]);sh.setFrozenRows(1);sh.getRange(1,1,1,HEADERS.length).setFontWeight('bold');return;}
-  HEADERS.forEach((h,i)=>sh.getRange(1,i+1).setValue(h));
-  sh.setFrozenRows(1);sh.getRange(1,1,1,HEADERS.length).setFontWeight('bold');
-}
+function getOrCreateSheet_(ss,name,headers) { let sh=ss.getSheetByName(name); if(!sh)sh=ss.insertSheet(name); ensureSheetHeaders_(sh,headers); return sh; }
+function ensureSheetHeaders_(sh,headers) { if(sh.getLastRow()===0){sh.getRange(1,1,1,headers.length).setValues([headers]);} else headers.forEach((h,i)=>sh.getRange(1,i+1).setValue(h)); sh.setFrozenRows(1);sh.getRange(1,1,1,headers.length).setFontWeight('bold'); }
+function ensureHeaders_(sh){ ensureSheetHeaders_(sh,HEADERS); }
+function randomCode_(){return String(Math.floor(100000+Math.random()*900000));}
+function randomUniqueCode_(used){let c=randomCode_();while(used.has(c))c=randomCode_();return c;}
+function parseQuestionIds_(v){try{const a=JSON.parse(String(v||'[]'));return Array.isArray(a)?a:[];}catch(e){return [];}}
+function asDate_(v){if(!v)return null; if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v))return v; const d=new Date(v); return isNaN(d)?null:d;}
+function jsonp_(data,callback){const cb=String(callback||'').replace(/[^a-zA-Z0-9_.$]/g,'');const json=JSON.stringify(data);if(cb)return ContentService.createTextOutput(cb+'('+json+');').setMimeType(ContentService.MimeType.JAVASCRIPT);return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);}
+function text_(s){return ContentService.createTextOutput(String(s)).setMimeType(ContentService.MimeType.TEXT);}
 function clean(v){if(v===null||v===undefined)return '';return String(v).slice(0,5000);}
 function numberOrBlank(v){if(v===null||v===undefined||v==='')return '';const n=Number(v);return Number.isFinite(n)?n:'';}

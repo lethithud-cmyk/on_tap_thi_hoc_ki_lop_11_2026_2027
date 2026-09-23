@@ -23,8 +23,11 @@
     if(!p||!String(p.name||'').trim()||!profileMatchesGrade(p,g))return false;
     const roster=rosterForClass(g,p.className);
     if(!roster.length)return true;
-    return !!roster.find(x=>x.id===p.studentId&&x.name===p.name);
+    const listed=!!roster.find(x=>x.id===p.studentId&&x.name===p.name);
+    const authed=!!String(p.authToken||'')&&Number(p.authExpiresAt||0)>Date.now();
+    return listed&&authed;
   }
+  function rosterProtected(g=grade,className=profile?.className){return rosterForClass(Number(g),className).length>0;}
   function hashText(text){let h=2166136261;for(const ch of String(text||'')){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
   function manualStudentId(g,className,name,code){
     const cleanCode=String(code||'').trim().replace(/\s+/g,'-');
@@ -59,7 +62,8 @@
         }
         sel.value=selected;
       }
-      if(hint)hint.textContent=className?`Lớp ${className}: ${roster.length} học sinh. Chỉ chọn đúng tên của em.`:'Chọn lớp trước, danh sách họ tên sẽ tự động xuất hiện.';
+      if($('#gateAccessCode'))$('#gateAccessCode').value='';
+      if(hint)hint.textContent=className?`Lớp ${className}: ${roster.length} học sinh. Chọn đúng tên và nhập mã truy cập 6 số do giáo viên cấp.`:'Chọn lớp trước, danh sách họ tên sẽ tự động xuất hiện.';
     }else{
       if(rosterWrap)rosterWrap.hidden=true;if(manualWrap)manualWrap.hidden=false;
       const same=profileMatchesGrade(profile,g)&&normalizeClassName(profile.className)===className;
@@ -84,20 +88,31 @@
     populateGradeSelect();populateClassSelect(Number($('#gateGrade').value)||grade);populateStudentSelect(Number($('#gateGrade').value)||grade,$('#gateClass').value);$('#gateError').textContent='';
     x.classList.add('show');x.setAttribute('aria-hidden','false');document.body.classList.add('gate-open');
   }
-  function saveProfile(){
+  async function saveProfile(){
     const selectedGrade=Number($('#gateGrade').value),className=normalizeClassName($('#gateClass').value);
     if(!COURSES[selectedGrade]){$('#gateError').textContent='Vui lòng chọn Khối 10 hoặc Khối 11.';return;}
     if(!className){$('#gateError').textContent='Vui lòng chọn lớp.';return;}
     if(!validClassForGrade(className,selectedGrade)){$('#gateError').textContent=`Vui lòng chọn đúng lớp thuộc khối ${selectedGrade}.`;return;}
     const roster=rosterForClass(selectedGrade,className);let nextProfile;
+    const saveBtn=$('#gateSaveBtn');
     if(roster.length){
       const studentId=String($('#gateStudent')?.value||'');const student=roster.find(x=>x.id===studentId);
       if(!student){$('#gateError').textContent='Vui lòng chọn đúng họ và tên trong danh sách lớp.';return;}
-      nextProfile={grade:selectedGrade,name:student.name,className,studentCode:student.id,studentId:student.id};
+      const accessCode=String($('#gateAccessCode')?.value||'').trim();
+      if(!/^\d{6}$/.test(accessCode)){$('#gateError').textContent='Vui lòng nhập mã truy cập gồm đúng 6 chữ số do giáo viên cấp.';return;}
+      if(!configured()){$('#gateError').textContent='Website chưa kết nối Apps Script nên chưa thể xác thực mã truy cập.';return;}
+      saveBtn.disabled=true;const oldText=saveBtn.textContent;saveBtn.textContent='Đang xác thực...';$('#gateError').textContent='';
+      try{
+        const auth=await apiGet('auth',{grade:String(selectedGrade),className,studentId,accessCode});
+        if(!auth?.ok){$('#gateError').textContent=auth?.message||'Không xác thực được học sinh.';return;}
+        nextProfile={grade:selectedGrade,name:student.name,className,studentCode:student.id,studentId:student.id,authToken:String(auth.token||''),authExpiresAt:Number(auth.expiresAt||0)};
+      }catch(err){
+        $('#gateError').textContent='Không kết nối được hệ thống xác thực. Vui lòng thử lại hoặc báo giáo viên.';return;
+      }finally{saveBtn.disabled=false;saveBtn.textContent=oldText;}
     }else{
       const name=String($('#gateName')?.value||'').trim(),studentCode=String($('#gateCode')?.value||'').trim();
       if(!name){$('#gateError').textContent='Vui lòng nhập họ và tên.';return;}
-      nextProfile={grade:selectedGrade,name,className,studentCode,studentId:manualStudentId(selectedGrade,className,name,studentCode)};
+      nextProfile={grade:selectedGrade,name,className,studentCode,studentId:manualStudentId(selectedGrade,className,name,studentCode),authToken:'',authExpiresAt:0};
     }
     const oldProfile=STORE.loadProfile();
     const migrateLegacy=!oldProfile.studentId&&String(oldProfile.name||'').trim()===nextProfile.name&&normalizeClassName(oldProfile.className)===className;
@@ -294,13 +309,48 @@
   }
   function startExam(){startQuiz(pickQuestions(course.questions,course.examQuestions),{mode:'exam',title:`Thi thử Tin học ${grade} – 30 câu`,timer:course.examMinutes*60});}
 
+  function officialTestId(opts){
+    if(opts?.diagnosticPhase)return `g${grade}-diagnostic-${opts.diagnosticPhase}`;
+    if(opts?.mode==='exam')return `g${grade}-exam`;
+    return '';
+  }
+  function draftKey(attemptId){return attemptId?`tin_official_draft_${attemptId}`:'';}
+  function loadTimedDraft(attemptId){
+    if(!attemptId)return null;try{return JSON.parse(localStorage.getItem(draftKey(attemptId))||'null')}catch(e){return null;}
+  }
+  function saveTimedDraft(){
+    if(!quiz?.opts?.officialAttemptId)return;
+    try{localStorage.setItem(draftKey(quiz.opts.officialAttemptId),JSON.stringify({answers:quiz.answers,index:quiz.index,qids:quiz.qs.map(q=>q.id)}));}catch(e){}
+  }
+  function clearTimedDraft(){if(quiz?.opts?.officialAttemptId)try{localStorage.removeItem(draftKey(quiz.opts.officialAttemptId));}catch(e){}}
+  async function beginOfficialQuiz(qs,opts){
+    const testId=officialTestId(opts);if(!testId){startQuizLocal(qs,opts);return;}
+    if(!configured()){alert('Chưa kết nối Apps Script nên không thể bắt đầu bài kiểm tra chính thức.');return;}
+    if(!validStudentProfile(profile,grade)){showStudentGate(true);return;}
+    try{
+      const data=await apiGet('beginTest',{authToken:profile.authToken,grade:String(grade),className:profile.className,studentId:profile.studentId,testId,questionIds:JSON.stringify(qs.map(q=>q.id))},12000);
+      if(!data?.ok){alert(data?.message||'Bài kiểm tra hiện chưa được phép thực hiện.');return;}
+      const byId=new Map(course.questions.map(q=>[String(q.id),q]));
+      const serverQs=(Array.isArray(data.questionIds)?data.questionIds:[]).map(id=>byId.get(String(id))).filter(Boolean);
+      const finalQs=serverQs.length?serverQs:qs;
+      startQuizLocal(finalQs,{...opts,officialTestId:testId,officialAttemptId:String(data.attemptId||''),serverRemaining:Number(data.remainingSeconds)||opts.timer,elapsedSeconds:Number(data.elapsedSeconds)||0,resumed:!!data.resume});
+    }catch(err){alert('Không kết nối được máy chủ để xác nhận lượt làm. Vui lòng kiểm tra Internet và thử lại.');}
+  }
   function startQuiz(qs,opts){
     if(!profile.name||!profile.className){showStudentGate(true);return;}if(!qs.length)return;
+    if(opts.timer&&rosterProtected())return beginOfficialQuiz(qs,opts);
+    startQuizLocal(qs,opts);
+  }
+  function startQuizLocal(qs,opts){
     clearInterval(timerHandle);
-    quiz={qs:[...qs],opts,index:0,answers:{},start:Date.now(),remaining:opts.timer||0,deadline:opts.timer?Date.now()+opts.timer*1000:0,submitted:false};
-    $('#quizTitle').textContent=opts.title;$('#quizStudent').textContent=`${profile.name} · ${profile.className} · Khối ${grade}`;renderQuestion();
+    const remaining=Number(opts.serverRemaining??opts.timer??0);
+    const elapsed=Math.max(0,Number(opts.elapsedSeconds||0));
+    quiz={qs:[...qs],opts,index:0,answers:{},start:Date.now()-elapsed*1000,remaining,submitted:false,timerInitialRemaining:remaining,timerPerfStart:performance.now()};
+    const draft=loadTimedDraft(opts.officialAttemptId);
+    if(draft&&draft.answers&&Array.isArray(draft.qids)&&draft.qids.join('|')===quiz.qs.map(q=>q.id).join('|')){quiz.answers=draft.answers||{};quiz.index=clamp(Number(draft.index)||0,0,quiz.qs.length-1);}
+    $('#quizTitle').textContent=opts.title;$('#quizStudent').textContent=`${profile.name} · ${profile.className} · Khối ${grade}${opts.resumed?' · Tiếp tục lượt đang làm':''}`;renderQuestion();
     updateTimerBadge();
-    if(opts.timer){timerHandle=setInterval(()=>{quiz.remaining=Math.max(0,Math.ceil((quiz.deadline-Date.now())/1000));updateTimerBadge();if(quiz.remaining<=0){clearInterval(timerHandle);finishQuiz('timeout');}},1000);}
+    if(remaining){timerHandle=setInterval(()=>{quiz.remaining=Math.max(0,Math.ceil(quiz.timerInitialRemaining-(performance.now()-quiz.timerPerfStart)/1000));updateTimerBadge();if(quiz.remaining<=0){clearInterval(timerHandle);finishQuiz('timeout');}},1000);}
     show('quiz');
   }
   function fmtTime(s){return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
@@ -317,9 +367,9 @@
     const q=quiz.qs[quiz.index],sel=quiz.answers[q.id],answered=answeredCount(),remaining=quiz.qs.length-answered;
     $('#quizCounter').textContent=`Câu ${quiz.index+1}/${quiz.qs.length} · Đã làm ${answered} · Còn ${remaining}`;$('#quizProgress').style.width=(answered/quiz.qs.length*100)+'%';
     $('#quizBody').innerHTML=`<div class="quiz-meta"><span>${esc(q.level)}</span><span>Bài ${q.lessonId}</span><span>Chủ đề ${q.topicId}</span></div><h2>${esc(q.question)}</h2><p class="answer-hint">Chọn một phương án. Em có thể đổi đáp án bất cứ lúc nào trước khi nộp bài.</p><div class="options">${q.options.map((o,i)=>`<button class="option ${sel===i?'selected':''}" data-option="${i}"><b>${letters[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>${questionNavigator()}<div class="quiz-actions"><button class="btn ghost" id="prevQ" ${quiz.index===0?'disabled':''}>← Trước</button><div class="quiz-action-right">${quiz.index<quiz.qs.length-1?'<button class="btn primary" id="nextQ">Tiếp →</button>':''}<button class="btn submit-quiz" id="finishQ">Nộp bài</button></div></div>`;
-    $('#quizBody').querySelectorAll('[data-option]').forEach(b=>b.onclick=()=>{quiz.answers[q.id]=+b.dataset.option;renderQuestion();});
-    $('#quizBody').querySelectorAll('[data-qnav]').forEach(b=>b.onclick=()=>{quiz.index=+b.dataset.qnav;renderQuestion();window.scrollTo({top:0,behavior:'smooth'});});
-    $('#prevQ').onclick=()=>{quiz.index--;renderQuestion()};if($('#nextQ'))$('#nextQ').onclick=()=>{quiz.index++;renderQuestion()};$('#finishQ').onclick=requestFinish;
+    $('#quizBody').querySelectorAll('[data-option]').forEach(b=>b.onclick=()=>{quiz.answers[q.id]=+b.dataset.option;saveTimedDraft();renderQuestion();});
+    $('#quizBody').querySelectorAll('[data-qnav]').forEach(b=>b.onclick=()=>{quiz.index=+b.dataset.qnav;saveTimedDraft();renderQuestion();window.scrollTo({top:0,behavior:'smooth'});});
+    $('#prevQ').onclick=()=>{quiz.index--;saveTimedDraft();renderQuestion()};if($('#nextQ'))$('#nextQ').onclick=()=>{quiz.index++;saveTimedDraft();renderQuestion()};$('#finishQ').onclick=requestFinish;
   }
   function requestFinish(){
     const missing=unansweredIndexes();if(!missing.length){finishQuiz('manual');return;}
@@ -373,7 +423,7 @@
   }
 
   function finishQuiz(reason='manual'){
-    if(quiz.submitted)return;quiz.submitted=true;clearInterval(timerHandle);closeSubmitGate();
+    if(quiz.submitted)return;quiz.submitted=true;clearInterval(timerHandle);closeSubmitGate();clearTimedDraft();
     let correct=0,answered=0,byLevel={},byTopic={},byLesson={};
     quiz.qs.forEach(q=>{
       const a=quiz.answers[q.id],wasAnswered=a!==undefined,ok=a===q.correctAnswer;if(wasAnswered)answered++;if(ok)correct++;
@@ -398,10 +448,10 @@
     const timeoutNote=reason==='timeout'?`<div class="evidence-note timeout-note"><b>⏰ Hết thời gian</b><span>Hệ thống đã tự động nộp bài khi đồng hồ về 00:00.</span></div>`:'';
     const review=quiz.qs.map((q,i)=>{const a=quiz.answers[q.id],ok=a===q.correctAnswer;return `<article class="review-item ${ok?'ok':'bad'}"><b>Câu ${i+1}: ${esc(q.question)}</b><p>Em chọn: ${a===undefined?'Chưa trả lời':letters[a]+'. '+esc(q.options[a])}</p><p>Đáp án: <strong>${letters[q.correctAnswer]}. ${esc(q.options[q.correctAnswer])}</strong></p><small>${esc(q.explanation)}</small></article>`}).join('');
     $('#resultContent').innerHTML=`
-      <div class="result-hero v12-result"><div class="score-ring" style="--p:${pct}"><div><strong>${point}</strong><span>/10</span></div></div><div class="result-summary"><span class="eyebrow">KẾT QUẢ · TIN HỌC ${grade}</span><h2>${correct}/${total} câu đúng · ${pct}%</h2><p>${esc(profile.name)} · ${esc(profile.className)} · đã trả lời ${answered}/${total} câu.</p>${lessonResult?`<div class="result-status ${lessonResult.key}"><b>${lessonResult.icon} ${lessonResult.label}</b><span>${lessonResult.pct}% · Mục tiêu thành thạo ≥${MASTERY}%</span></div>`:''}${diagnosticNote}${timeoutNote}<div id="resultSyncStatus" class="sync-status">Chuẩn bị gửi kết quả...</div><div class="result-actions"><button class="btn primary" id="adaptiveAfter">✨ Luyện phần cần củng cố</button><button class="btn ghost" id="retryBtn">Làm lại</button><button class="btn ghost" id="homeAfter">Trang chủ</button></div></div></div>
+      <div class="result-hero v12-result"><div class="score-ring" style="--p:${pct}"><div><strong>${point}</strong><span>/10</span></div></div><div class="result-summary"><span class="eyebrow">KẾT QUẢ · TIN HỌC ${grade}</span><h2>${correct}/${total} câu đúng · ${pct}%</h2><p>${esc(profile.name)} · ${esc(profile.className)} · đã trả lời ${answered}/${total} câu.</p>${lessonResult?`<div class="result-status ${lessonResult.key}"><b>${lessonResult.icon} ${lessonResult.label}</b><span>${lessonResult.pct}% · Mục tiêu thành thạo ≥${MASTERY}%</span></div>`:''}${diagnosticNote}${timeoutNote}<div id="resultSyncStatus" class="sync-status">Chuẩn bị gửi kết quả...</div><div class="result-actions"><button class="btn primary" id="adaptiveAfter">✨ Luyện phần cần củng cố</button>${quiz.opts.officialTestId?'':'<button class="btn ghost" id="retryBtn">Làm lại</button>'}<button class="btn ghost" id="homeAfter">Trang chủ</button></div></div></div>
       <div class="analysis-grid-v12"><div class="panel"><span class="eyebrow">PHÂN TÍCH THEO MỨC ĐỘ</span><h3>Điểm mạnh – điểm cần cải thiện</h3><div class="level-analysis-list">${analysisCards}</div></div><div class="panel recommendation-panel"><span class="eyebrow">GỢI Ý CÁ NHÂN</span><h3>${weakestRows.length?`Ưu tiên: ${esc(joinLevelNames(weakestRows))}`:weakest?`Ưu tiên: ${esc(weakest.level)}`:'Tiếp tục luyện tập'}</h3><p>${weakestRows.length?`${weakestRows.length>1?'Các mức':'Mức'} ${esc(joinLevelNames(weakestRows))} đạt ${weakestRows[0].pct}%. ${weakestRows[0].pct<DEVELOPING?'Nên luyện lại ngay để củng cố nền tảng.':'Chỉ cần luyện thêm để đạt ngưỡng thành thạo.'}`:weakest?`Mức ${esc(weakest.level)} đạt ${weakest.pct}%. ${weakest.pct<DEVELOPING?'Nên luyện lại ngay để củng cố nền tảng.':'Chỉ cần luyện thêm để đạt ngưỡng thành thạo.'}`:'Hãy tiếp tục tích luỹ dữ liệu học tập.'}</p>${rec.weakLesson?`<div class="recommend-lesson"><small>BÀI NÊN ÔN TIẾP</small><b>Bài ${rec.weakLesson.id}. ${esc(rec.weakLesson.title)}</b><button class="text-btn" data-result-lesson="${rec.weakLesson.id}">Mở bài →</button></div>`:''}${strongestRows.length?`<p class="positive-note">✓ Điểm mạnh hiện tại: <b>${esc(joinLevelNames(strongestRows))} (${strongestRows[0].pct}%)</b></p>`:''}</div></div>
       <div class="panel"><h3>Đáp án và giải thích</h3>${review}</div>`;
-    $('#retryBtn').onclick=()=>startQuiz(pickQuestions(quiz.qs,quiz.qs.length),quiz.opts);$('#homeAfter').onclick=()=>show('home');$('#adaptiveAfter').onclick=startAdaptive;
+    if($('#retryBtn'))$('#retryBtn').onclick=()=>startQuiz(pickQuestions(quiz.qs,quiz.qs.length),quiz.opts);$('#homeAfter').onclick=()=>show('home');$('#adaptiveAfter').onclick=startAdaptive;
     $('#resultContent').querySelectorAll('[data-result-lesson]').forEach(b=>b.onclick=()=>openLesson(+b.dataset.resultLesson));show('results');
     sendResult(resultPayload(correct,total,point,pct,answered,byTopic,byLevel,weakest,lessonResult));
   }
@@ -409,9 +459,20 @@
   function appConfig(){return window.APP_CONFIG||{}}
   function endpoint(){return String(appConfig().RESULTS_ENDPOINT||'').trim()}
   function configured(){return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(endpoint())}
+  function apiGet(mode,params={},timeout=10000){
+    return new Promise((resolve,reject)=>{
+      if(!configured()){reject(new Error('not-configured'));return;}
+      const cb='__studentApi_'+Date.now()+'_'+Math.random().toString(36).slice(2);let done=false,script=document.createElement('script');
+      const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}script.remove();ok?resolve(value):reject(value)};
+      window[cb]=data=>finish(true,data);
+      const q=new URLSearchParams({mode,callback:cb,...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,String(v??'')]))});
+      script.src=endpoint()+(endpoint().includes('?')?'&':'?')+q.toString();script.async=true;script.onerror=()=>finish(false,new Error('network'));
+      const t=setTimeout(()=>finish(false,new Error('timeout')),timeout);document.body.appendChild(script);
+    });
+  }
   function deviceId(){let x=localStorage.getItem('tin_review_device_id');if(!x){x=(crypto.randomUUID?crypto.randomUUID():`dev-${Date.now()}-${Math.random()}`);localStorage.setItem('tin_review_device_id',x)}return x}
   function resultPayload(correct,total,point,pct,answered,byTopic,byLevel,weakest,lessonResult){
-    const lv=n=>byLevel[n]||{right:0,total:0};return {studentName:profile.name,className:profile.className,studentCode:profile.studentCode,grade:String(grade),sessionType:quiz.opts.mode,quizTitle:quiz.opts.title,score10:point,correct,total,percent:pct,answered,durationSeconds:Math.max(0,Math.round((Date.now()-quiz.start)/1000)),nbCorrect:lv('Nhận biết').right,nbTotal:lv('Nhận biết').total,thCorrect:lv('Thông hiểu').right,thTotal:lv('Thông hiểu').total,vdCorrect:lv('Vận dụng').right,vdTotal:lv('Vận dụng').total,vdcCorrect:lv('Vận dụng cao').right,vdcTotal:lv('Vận dụng cao').total,topicSummary:JSON.stringify(byTopic),learningStatus:lessonResult?.label||'',weakestLevel:weakest?.level||'',diagnosticPhase:quiz.opts.diagnosticPhase||'',attemptId:(crypto.randomUUID?crypto.randomUUID():`att-${Date.now()}`),deviceId:deviceId(),submittedAt:new Date().toISOString(),pageUrl:location.href,userAgent:navigator.userAgent};
+    const lv=n=>byLevel[n]||{right:0,total:0};return {studentName:profile.name,className:profile.className,studentCode:profile.studentCode,grade:String(grade),sessionType:quiz.opts.mode,quizTitle:quiz.opts.title,score10:point,correct,total,percent:pct,answered,durationSeconds:Math.max(0,Math.round((Date.now()-quiz.start)/1000)),nbCorrect:lv('Nhận biết').right,nbTotal:lv('Nhận biết').total,thCorrect:lv('Thông hiểu').right,thTotal:lv('Thông hiểu').total,vdCorrect:lv('Vận dụng').right,vdTotal:lv('Vận dụng').total,vdcCorrect:lv('Vận dụng cao').right,vdcTotal:lv('Vận dụng cao').total,topicSummary:JSON.stringify(byTopic),learningStatus:lessonResult?.label||'',weakestLevel:weakest?.level||'',diagnosticPhase:quiz.opts.diagnosticPhase||'',attemptId:quiz.opts.officialAttemptId||(crypto.randomUUID?crypto.randomUUID():`att-${Date.now()}`),officialTestId:quiz.opts.officialTestId||'',officialAttemptId:quiz.opts.officialAttemptId||'',authToken:profile.authToken||'',deviceId:deviceId(),submittedAt:new Date().toISOString(),pageUrl:location.href,userAgent:navigator.userAgent};
   }
   function sendResult(payload){
     const status=$('#resultSyncStatus');if(!configured()){if(status)status.innerHTML='⚠️ <strong>Chưa kết nối Google Sheet.</strong> Kết quả vẫn lưu trên thiết bị.';return;}
@@ -428,7 +489,7 @@
     const pre=[...state.diagnosticHistory].reverse().find(x=>x.phase==='pre'),post=state.diagnosticHistory.find(x=>x.phase==='post');
     if(!pre)return `<div class="empty compact"><div>🎯</div><h3>Chưa có đánh giá đầu vào</h3><p>Thực hiện 15 câu để tạo đường cơ sở cho minh chứng tiến bộ.</p><button class="btn primary" id="progressDiagnostic">Đánh giá đầu vào</button></div>`;
     if(!post)return `<div class="diagnostic-compare"><div><small>ĐẦU VÀO</small><b>${pre.pct}%</b><span>${pre.correct}/${pre.total} câu</span></div><div class="compare-arrow">→</div><div><small>SAU ÔN TẬP</small><b>--</b><span>Chưa đánh giá lại</span></div></div><button class="btn primary" id="progressDiagnostic">Đánh giá lại</button>`;
-    const delta=post.pct-pre.pct;return `<div class="diagnostic-compare"><div><small>ĐẦU VÀO</small><b>${pre.pct}%</b><span>${pre.correct}/${pre.total} câu</span></div><div class="compare-arrow">${delta>=0?'↗':'↘'} <strong>${delta>=0?'+':''}${delta}%</strong></div><div><small>SAU ÔN TẬP</small><b>${post.pct}%</b><span>${post.correct}/${post.total} câu</span></div></div><button class="btn ghost" id="progressDiagnostic">Đánh giá lại lần nữa</button>`;
+    const delta=post.pct-pre.pct;return `<div class="diagnostic-compare"><div><small>ĐẦU VÀO</small><b>${pre.pct}%</b><span>${pre.correct}/${pre.total} câu</span></div><div class="compare-arrow">${delta>=0?'↗':'↘'} <strong>${delta>=0?'+':''}${delta}%</strong></div><div><small>SAU ÔN TẬP</small><b>${post.pct}%</b><span>${post.correct}/${post.total} câu</span></div></div><p class="notice">✓ Đã hoàn thành đủ một lượt đánh giá đầu vào và một lượt đánh giá sau ôn tập.</p>`;
   }
   function renderProgress(){
     const acc=overallAccuracy(),best=state.examHistory.length?Math.max(...state.examHistory.map(x=>x.point)):0,mastered=masteredLessons(),levels=levelPerformance();
@@ -445,7 +506,7 @@
   }
 
   function renderGuide(){
-    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v14.0</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li><b>Chọn Khối → chọn Lớp → chọn đúng Họ và tên</b>. Khối 10 sử dụng danh sách học sinh do giáo viên cung cấp.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v14.0 tổ chức nhận diện theo <b>Khối → Lớp → Họ và tên</b>; học sinh khối 10 chọn trực tiếp từ danh sách lớp do giáo viên cung cấp. Phiên bản này giữ nguyên cơ chế gửi kết quả về Google Sheets và các logic <b>thành thạo – cá nhân hoá – đánh giá trước/sau</b> để phục vụ minh chứng sáng kiến.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Các trường dữ liệu cũ không bị thay đổi.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
+    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v14.1</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li><b>Chọn Khối → chọn Lớp → chọn đúng Họ và tên</b>. Khối 10 sử dụng danh sách học sinh do giáo viên cung cấp.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v14.1 xác thực học sinh theo <b>Khối → Lớp → Họ và tên → mã truy cập 6 số</b>. Các bài có tính giờ chỉ cho một lượt chính thức, thời gian và trạng thái lượt làm được kiểm soát ở Apps Script; các hoạt động luyện tập vẫn được làm lại để phục vụ củng cố kiến thức.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Sau khi cập nhật Apps Script, giáo viên chạy <b>setupV141()</b> một lần để tạo các sheet bảo mật; dữ liệu kết quả cũ không bị xóa.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
   }
 
   function search(q){

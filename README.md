@@ -1,35 +1,36 @@
-# Ôn tập Tin học 10 & 11 – v14.0
+# Ôn tập Tin học 10 & 11 – v14.1
 
-Phiên bản v14.0 phát triển từ v13.1 theo hướng **quản lý học sinh theo lớp và cá nhân hóa dựa trên dữ liệu học tập**.
+Phiên bản v14.1 phát triển từ v14.0 theo hướng **xác thực học sinh và kiểm soát bài kiểm tra có tính giờ**. Không thay ngân hàng câu hỏi Tin 10/Tin 11 và không xóa dữ liệu kết quả cũ.
 
-## Luồng vào học mới
+## Luồng vào học khối 10
 
-**Khối → Lớp → Họ và tên → Vào học**
+**Khối → Lớp → Họ và tên → Mã truy cập 6 số → Vào học**
 
-Khối 10 đã có danh sách 4 lớp do giáo viên cung cấp:
-- 10CB1: 36 học sinh
-- 10CB2: 30 học sinh
-- 10CB3: 46 học sinh
-- 10CB4: 47 học sinh
-- Tổng: 159 học sinh
+Khối 10 có sẵn 4 lớp: 10CB1 (36 HS), 10CB2 (30 HS), 10CB3 (46 HS), 10CB4 (47 HS), tổng 159 học sinh. Mã truy cập được tạo ở Google Sheets khi giáo viên chạy `setupV141()`; mã không nằm trong GitHub.
 
-Học sinh khối 10 không tự nhập tên; chỉ chọn đúng tên trong danh sách lớp. Mỗi học sinh có mã nội bộ riêng để tách tiến độ trên cùng một thiết bị.
+## Kiểm soát bài có tính giờ
 
-## Tệp mới / thay đổi chính
+- Đánh giá đầu vào: 15 phút, 1 lượt chính thức.
+- Đánh giá sau ôn: 15 phút, 1 lượt chính thức.
+- Thi thử: 45 phút, 1 lượt chính thức.
+- Thời gian bắt đầu và hạn nộp do Apps Script kiểm soát.
+- Đóng/mở trình duyệt không tạo thêm thời gian; nếu quay lại trên cùng thiết bị, hệ thống tiếp tục lượt đang làm và khôi phục đáp án đã lưu cục bộ.
+- Luyện tập theo bài, luyện theo gợi ý, câu cần củng cố và luyện ngẫu nhiên vẫn được làm lại nhiều lần.
 
-- `student-roster.js`: danh sách học sinh khối 10.
-- `school-classes.js`: chuẩn hóa 4 lớp khối 10.
-- `storage.js`: tách localStorage theo từng học sinh; vẫn giữ khóa v13.1 để hỗ trợ chuyển dữ liệu cũ.
-- `app.js`: luồng chọn Khối → Lớp → Họ tên và nạp tiến độ đúng học sinh.
-- `teacher-dashboard.html`: hiển thị số học sinh tham gia trên sĩ số danh sách khi có roster.
-- `GOOGLE_APPS_SCRIPT_Code.gs.txt`: doPost và cột dữ liệu giữ nguyên; phần summary ưu tiên mã học sinh để đếm đúng trường hợp trùng tên.
+## Chống chia sẻ link
 
-## Dữ liệu học tập giữ nguyên
+GitHub Pages không thể giấu URL. v14.1 khóa **quyền truy cập** thay vì khóa URL: học sinh phải có đúng lớp, đúng hồ sơ và mã truy cập cá nhân. Apps Script kiểm tra lại mã học sinh/lớp trước khi ghi kết quả. Vì vậy việc gửi link sang lớp khác không tự động cấp quyền làm bài.
 
-- Tin học 10: 30 bài, 772 câu.
-- Tin học 11: 31 bài, 992 câu.
-- Không thay ngân hàng câu hỏi, cấu trúc câu hỏi, `config.js`, URL endpoint hay các chức năng học tập cốt lõi.
+## Các sheet hỗ trợ mới
 
-## Ghi chú
+Chạy `setupV141()` một lần trong Apps Script để tạo/đồng bộ:
 
-Lớp 10CB2 có hai học sinh cùng tên **Nguyễn Đăng Khôi**. Hai hồ sơ được tách bằng ID nội bộ; trong danh sách chọn tên có thêm STT theo vị trí để phân biệt.
+- `Hoc_sinh`: khối, lớp, mã học sinh, họ tên, mã truy cập, trạng thái kích hoạt.
+- `Kiem_tra`: cấu hình MỞ/KHÓA, thời lượng và khoảng thời gian được phép bắt đầu theo lớp.
+- `Luot_kiem_tra`: lưu lượt bắt đầu, hạn nộp, trạng thái ĐANG LÀM / ĐÃ NỘP / HẾT GIỜ.
+
+Hàm setup không xóa sheet `Ket_qua_hoc_tap` và không xóa dữ liệu cũ.
+
+## Mở lại lượt làm trong trường hợp sự cố
+
+Trong sheet `Luot_kiem_tra`, tìm đúng học sinh và đúng mã bài, đổi cột **Trạng thái** của lượt cũ thành `RESET`. Lần kế tiếp học sinh sẽ được tạo lượt mới; lịch sử cũ vẫn được giữ lại.

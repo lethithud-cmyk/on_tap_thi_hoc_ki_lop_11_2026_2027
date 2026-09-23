@@ -1,30 +1,39 @@
-# Hướng dẫn triển khai v14.0
+# Hướng dẫn triển khai v14.1
 
-## 1. Cập nhật GitHub Pages
+## 1. GitHub Pages
 
-Repository hiện tại tiếp tục sử dụng, không cần tạo repository mới.
+1. Giải nén gói v14.1 `github-flat`.
+2. Trong repository hiện tại, chọn `Add file` → `Upload files`.
+3. Tải toàn bộ tệp trong gói lên thư mục gốc và ghi đè tệp cũ.
+4. Commit, chờ GitHub Pages cập nhật và tải lại trang bằng `Ctrl + F5`.
 
-1. Giải nén gói `github-flat`.
-2. Vào repository GitHub đang dùng.
-3. Chọn `Add file` → `Upload files`.
-4. Tải toàn bộ tệp trong gói lên thư mục gốc và cho phép ghi đè các tệp cũ.
-5. Commit, chờ GitHub Pages triển khai rồi mở website và nhấn `Ctrl + F5`.
+Không tạo repository mới.
 
-Các tệp quan trọng của v14.0 gồm `index.html`, `app.js`, `storage.js`, `style.css`, `school-classes.js`, `student-roster.js` và `teacher-dashboard.html`.
+## 2. Cập nhật Apps Script mà không mất dữ liệu
 
-## 2. Google Apps Script
+1. Mở Google Sheet đang nhận kết quả → `Extensions` → `Apps Script`.
+2. Sao lưu mã `Code.gs` hiện tại.
+3. Thay nội dung `Code.gs` bằng tệp `GOOGLE_APPS_SCRIPT_Code.gs.txt` của v14.1 và Save.
+4. Chọn hàm `setupV141` ở thanh chọn hàm → bấm `Run` một lần → cấp quyền nếu Google yêu cầu.
+5. Quay lại Google Sheet để kiểm tra 3 sheet mới: `Hoc_sinh`, `Kiem_tra`, `Luot_kiem_tra`.
+6. Chọn `Deploy` → `Manage deployments` → bút chì `Edit` → `New version` → `Deploy`.
 
-Website vẫn gửi kết quả về cùng Google Sheet và giữ nguyên URL `/exec` trong `config.js`.
+Giữ nguyên deployment hiện tại và URL `/exec` trong `config.js`. Không chọn `New deployment`. Dữ liệu trong `Ket_qua_hoc_tap` không bị xóa.
 
-Để Dashboard đếm chính xác trường hợp hai học sinh trùng họ tên, nên cập nhật Apps Script bằng `GOOGLE_APPS_SCRIPT_Code.gs.txt` rồi:
+## 3. Cấp mã học sinh
 
-`Extensions → Apps Script → Deploy → Manage deployments → Edit → New version → Deploy`.
+Mở sheet `Hoc_sinh`. Mỗi học sinh đã có một mã truy cập 6 số riêng. Giáo viên phát riêng mã cho từng em. Không tải sheet này lên GitHub.
 
-Không tạo deployment mới và không đổi URL `/exec`. Dữ liệu Google Sheets hiện có không bị xóa.
+## 4. Mở/khóa bài kiểm tra theo lớp
 
-## 3. Kiểm tra nhanh
+Mở sheet `Kiem_tra`:
 
-- Chọn Tin 10 → 10CB1/10CB2/10CB3/10CB4 → kiểm tra danh sách tên.
-- Chọn một học sinh, làm thử 1 bài và kiểm tra tiến độ.
-- Đổi sang học sinh khác trên cùng máy để xác nhận tiến độ được tách riêng.
-- Mở Dashboard → chọn lớp → kiểm tra `Học sinh tham gia / danh sách`.
+- `Trạng thái`: nhập `MỞ` hoặc `KHÓA`.
+- `Mở từ`, `Đóng lúc`: có thể để trống hoặc nhập ngày giờ để giới hạn thời điểm bắt đầu.
+- `Số lượt tối đa`: mặc định 1.
+
+Các bài được tạo sẵn cho 10CB1–10CB4: đánh giá đầu vào, đánh giá sau ôn và thi thử.
+
+## 5. Kiểm tra sau triển khai
+
+Dùng một học sinh thử: chọn lớp → chọn tên → nhập mã 6 số → vào học. Bắt đầu một bài có tính giờ, thoát rồi vào lại để kiểm tra thời gian không được đặt lại. Sau khi nộp, thử mở lại bài để xác nhận hệ thống từ chối lượt thứ hai.

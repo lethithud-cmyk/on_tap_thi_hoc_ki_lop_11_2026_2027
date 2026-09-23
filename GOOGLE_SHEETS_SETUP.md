@@ -1,40 +1,47 @@
-# Google Sheets – cấu hình v12
+# Google Sheets – cấu hình v14.1
 
-## 1. Website học sinh
+## 1. Giữ nguyên Google Sheet và URL Web App hiện tại
 
-`config.js` vẫn giữ URL Web App hiện tại. Không cần đổi URL nếu Apps Script cũ vẫn đang nhận dữ liệu tốt.
+Website tiếp tục dùng cùng Google Sheet và cùng URL `/exec` trong `config.js`. Không tạo Google Sheet mới và không xóa sheet `Ket_qua_hoc_tap`.
 
-## 2. Nâng cấp Apps Script (khuyến nghị cho sáng kiến)
-
-Để nhận thêm dữ liệu v12 và dùng `teacher-dashboard.html`:
+## 2. Cập nhật Apps Script
 
 1. Mở Google Sheet đang nhận kết quả.
-2. Extensions → Apps Script.
+2. `Extensions` → `Apps Script`.
 3. Sao lưu mã cũ.
-4. Thay bằng nội dung trong `GOOGLE_APPS_SCRIPT_Code.gs.txt`.
-5. Deploy → Manage deployments → Edit deployment → New version → Deploy.
-6. Giữ nguyên quyền truy cập như deployment hiện tại.
+4. Thay bằng nội dung `GOOGLE_APPS_SCRIPT_Code.gs.txt`.
+5. Save.
+6. Chọn hàm `setupV141` → `Run` một lần → cấp quyền nếu được hỏi.
+7. `Deploy` → `Manage deployments` → `Edit` → `New version` → `Deploy`.
 
-Nếu triển khai trên cùng deployment, URL `/exec` thường giữ nguyên nên `config.js` không cần sửa.
+Giữ nguyên deployment cũ để URL `/exec` không thay đổi.
 
-## 3. Cột mới v12
+## 3. Các sheet được tạo thêm
 
-Ngoài dữ liệu v11, script v12 ghi thêm:
-- Khối
-- VDC đúng
-- VDC tổng
-- Trạng thái học tập
-- Mức cần củng cố
-- Giai đoạn đánh giá
+### `Hoc_sinh`
+Lưu danh sách 4 lớp 10 và mã truy cập 6 số riêng cho từng học sinh. Mã được sinh khi chạy `setupV141()` và không nằm trong GitHub.
 
-## 4. Dashboard giáo viên
+### `Kiem_tra`
+Cấu hình theo lớp:
+- Mã bài kiểm tra;
+- Thời lượng;
+- Trạng thái `MỞ` / `KHÓA`;
+- Thời điểm `Mở từ` / `Đóng lúc`;
+- Số lượt tối đa (mặc định 1).
 
-Mở `teacher-dashboard.html`, chọn khối và nhập lớp. Dashboard chỉ lấy số liệu tổng hợp:
-- số học sinh tham gia;
-- số lượt làm;
-- điểm và độ chính xác trung bình;
-- NB/TH/VD/VDC;
-- so sánh đánh giá đầu vào và sau ôn tập;
-- các bài có kết quả trung bình thấp.
+### `Luot_kiem_tra`
+Theo dõi lượt kiểm tra chính thức:
+- thời điểm bắt đầu;
+- hạn nộp;
+- trạng thái `ĐANG LÀM`, `ĐÃ NỘP`, `HẾT GIỜ`;
+- mã câu hỏi của lượt làm.
 
-Dashboard không trả danh sách hoặc tên học sinh.
+Nếu học sinh gặp sự cố chính đáng, giáo viên có thể đổi trạng thái lượt cũ thành `RESET` để cho phép một lượt mới mà không xóa lịch sử.
+
+## 4. Bài luyện tập
+
+Các chức năng luyện tập không tính giờ vẫn được làm lại nhiều lần. Chỉ các bài kiểm tra có tính giờ của lớp đã được cấu hình mới áp dụng cơ chế một lượt chính thức.
+
+## 5. Dashboard giáo viên
+
+`teacher-dashboard.html` tiếp tục đọc dữ liệu tổng hợp từ `Ket_qua_hoc_tap`; không hiển thị danh sách hoặc họ tên học sinh.
