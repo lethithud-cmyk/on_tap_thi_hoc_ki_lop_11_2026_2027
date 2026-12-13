@@ -635,3 +635,34 @@ body{line-height:1.6}.panel-title-row h3{letter-spacing:-.01em}.text-link{line-h
 #gateStudent.text-input{font-weight:700}
 .roster-gate-card .field-help{text-align:left!important}
 @media(max-width:560px){.gate-steps{gap:5px}.gate-steps span{font-size:11px;padding:4px 7px}.roster-gate-card{padding:20px!important}}
+
+/* v14.2 — trạng thái đồng bộ và cải thiện tính đọc trên màn hình nhỏ. */
+.sync-banner-142{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px clamp(12px,2.5vw,34px);font-size:12.5px;font-weight:600;color:#17466d;background:#eef7fc;border-bottom:1px solid #d4e6f4;line-height:1.4;position:relative;z-index:2}
+.sync-banner-142[hidden],.sync-button-142[hidden]{display:none!important}
+.sync-banner-142 #syncText142{flex:1;min-width:0;overflow-wrap:anywhere}
+.sync-dot-142{width:9px;height:9px;border-radius:50%;background:#8494a8;flex:0 0 9px;box-shadow:0 0 0 3px rgba(132,148,168,.15)}
+.sync-banner-142[data-status="ok"] .sync-dot-142{background:#0d946c;box-shadow:0 0 0 3px rgba(13,148,108,.13)}
+.sync-banner-142[data-status="error"]{color:#8b3813;background:#fff7ed;border-color:#fed7aa}
+.sync-banner-142[data-status="error"] .sync-dot-142{background:#c65f20}
+.sync-banner-142[data-status="busy"] .sync-dot-142{background:#326ce5;animation:sync-pulse-142 1.2s ease-in-out infinite}
+@keyframes sync-pulse-142{50%{opacity:.35}}
+.sync-button-142{border:1px solid #b9d1f2;background:#fff;color:#174b9b;padding:6px 13px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap;min-height:30px}
+.sync-button-142:disabled{opacity:.55;cursor:wait}
+[data-theme="dark"] .sync-banner-142{background:#16283a;color:#cde4fa;border-color:#2e455f}
+[data-theme="dark"] .sync-banner-142[data-status="error"]{background:#38291e;color:#ffd2a8;border-color:#785131}
+[data-theme="dark"] .sync-button-142{background:#243b52;border-color:#48637f;color:#e2efff}
+:where(button,a,select,input):focus-visible{outline:3px solid #4b86f5;outline-offset:2px}
+.student-gate-card{max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+.student-gate-card .text-input{min-height:44px}
+.student-gate-card .gate-save{min-height:48px}
+@media(max-width:600px){.sync-banner-142{font-size:11.5px;padding:6px 10px;gap:7px;align-items:center}.sync-button-142{padding:5px 8px;white-space:normal;max-width:112px}.student-gate-card{max-height:calc(100dvh - 16px)}.student-gate-card .text-input{font-size:16px}.student-gate-card h2{line-height:1.25}}
+@media(prefers-reduced-motion:reduce){.sync-dot-142{animation:none!important}}
+.sync-student-142{display:none;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px}
+.legacy-note-142{padding:11px 14px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:var(--card);font-size:13px;margin:0 0 14px}
+.home-content-v126 .hero-v126,.course-card-v126,.dashboard-panel-v126{box-shadow:0 6px 20px rgba(22,55,100,.075)}
+.home-content-v126 .hero-v126{border:1px solid rgba(84,139,217,.15)}
+.course-card-copy p{font-size:clamp(11px,1.04vw,13px)!important;line-height:1.45!important;min-height:0!important}
+.course-progress-label{font-size:10px!important}.course-continue{font-size:11px!important}
+.panel-title-row h3{font-size:15px!important}.mini-row-v126 small,.personal-row small{font-size:11px!important;line-height:1.4!important}
+@media (min-width:901px) and (max-width:1180px){.hero-copy-v126>p{font-size:13px;line-height:1.5}.hero-btn{font-size:11px;min-height:34px}.home-greeting-v126{font-size:11px}.course-card-v126{min-height:178px}.overview-stat small{font-size:10px}.overview-stat b{font-size:17px}.hero-mini-features{font-size:9px}}
+@media(max-width:680px){.sync-banner-142{flex-wrap:wrap;row-gap:3px}.sync-banner-142 #syncText142{flex:1 1 calc(100% - 22px)}.sync-student-142{display:block;max-width:calc(100% - 128px);flex:1;min-height:30px}.hero-copy-v126>p{font-size:14px!important}.hero-btn{min-height:40px}.course-card-copy p{font-size:12px!important}.course-card-copy h2{font-size:21px!important}.lesson-card h3{font-size:17px}.student-gate-card{padding:18px!important}.gate-steps{margin-top:9px}.gate-steps span{font-size:10px}}

@@ -5,6 +5,7 @@
   const COGNITIVE_LEVELS=['Nhận biết','Thông hiểu','Vận dụng','Vận dụng cao'];
   let grade=Number(localStorage.getItem('review_active_grade'))||0;
   let course=null,state=null,profile=STORE.loadProfile(),quiz=null,timerHandle=null;
+  let syncBusy=false,syncReady=false,syncKey="",oldResultCount142=0,beginBusy=false;
 
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
   const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -76,19 +77,23 @@
   }
 
   function selectGrade(g){
+    if(quiz&&!quiz.submitted){alert('Hãy nộp bài trước khi đổi khối.');return;}
+    if(syncBusy||beginBusy){alert('Hệ thống đang đồng bộ. Vui lòng thử lại sau.');return;}
     grade=Number(g);course=COURSES[grade];if(!course)return;
     localStorage.setItem('review_active_grade',grade);state=loadStateForProfile(grade,profile);
-    applyTheme();renderShell();hideCourseGate();showStudentGate(false);show('home');
+    applyTheme();renderShell();hideCourseGate();showStudentGate(false);show('home');initSync142();
   }
-  function showCourseGate(){const x=$('#courseGate');x.classList.add('show');x.setAttribute('aria-hidden','false');document.body.classList.add('gate-open');}
+  function showCourseGate(){if(syncBusy||beginBusy||(quiz&&!quiz.submitted)){alert('Hãy hoàn tất lượt làm hoặc đồng bộ trước khi đổi khối.');return;}const x=$('#courseGate');x.classList.add('show');x.setAttribute('aria-hidden','false');document.body.classList.add('gate-open');}
   function hideCourseGate(){const x=$('#courseGate');x.classList.remove('show');x.setAttribute('aria-hidden','true');document.body.classList.remove('gate-open');}
   function showStudentGate(force=false){
+    if(force&&(syncBusy||beginBusy||(quiz&&!quiz.submitted))){alert('Hãy hoàn tất lượt làm hoặc đồng bộ trước khi đổi học sinh.');return;}
     if(!course)return;const missing=!validStudentProfile(profile,grade),x=$('#studentGate');
     if(!force&&!missing){x.classList.remove('show');x.setAttribute('aria-hidden','true');document.body.classList.remove('gate-open');updateStudentBadge();return;}
     populateGradeSelect();populateClassSelect(Number($('#gateGrade').value)||grade);populateStudentSelect(Number($('#gateGrade').value)||grade,$('#gateClass').value);$('#gateError').textContent='';
     x.classList.add('show');x.setAttribute('aria-hidden','false');document.body.classList.add('gate-open');
   }
   async function saveProfile(){
+    if(syncBusy||beginBusy||(quiz&&!quiz.submitted))return;
     const selectedGrade=Number($('#gateGrade').value),className=normalizeClassName($('#gateClass').value);
     if(!COURSES[selectedGrade]){$('#gateError').textContent='Vui lòng chọn Khối 10 hoặc Khối 11.';return;}
     if(!className){$('#gateError').textContent='Vui lòng chọn lớp.';return;}
@@ -117,7 +122,7 @@
     const oldProfile=STORE.loadProfile();
     const migrateLegacy=!oldProfile.studentId&&String(oldProfile.name||'').trim()===nextProfile.name&&normalizeClassName(oldProfile.className)===className;
     grade=selectedGrade;course=COURSES[grade];localStorage.setItem('review_active_grade',grade);profile=nextProfile;STORE.saveProfile(profile);state=STORE.load(grade,profile.studentId,{migrateLegacy});
-    applyTheme();hideCourseGate();showStudentGate(false);renderShell();show('home');
+    applyTheme();hideCourseGate();showStudentGate(false);renderShell();show('home');initSync142();
   }
   function updateStudentBadge(){const b=$('#studentBadge');b.textContent=validStudentProfile(profile,grade)?`👤 ${profile.name} · ${profile.className}`:'👤 Chưa chọn học sinh';}
   function save(){STORE.save(grade,state,profile.studentId||'');renderStats();renderHomeInsights();renderHomeDashboardPanels();}
@@ -303,7 +308,8 @@
   }
   function startAdaptive(){startQuiz(adaptiveQuestions(10),{mode:'adaptive',title:'Luyện theo gợi ý cá nhân',timer:0});}
   function startDiagnostic(){
-    if(!profile.name||!profile.className){showStudentGate(true);return;}
+    if(!validStudentProfile(profile,grade)){showStudentGate(true);return;}
+    if(rosterProtected()&&(!syncReady||pending142().length)){alert('Cần tải hồ sơ trực tuyến trước khi xác định giai đoạn đánh giá.');sync142();return;}
     const hasPre=state.diagnosticHistory.some(x=>x.phase==='pre'),phase=hasPre?'post':'pre';
     startQuiz(balancedQuestions(15),{mode:`diagnostic-${phase}`,diagnosticPhase:phase,title:hasPre?'Đánh giá lại năng lực':'Đánh giá đầu vào',timer:15*60});
   }
@@ -327,6 +333,7 @@
     const testId=officialTestId(opts);if(!testId){startQuizLocal(qs,opts);return;}
     if(!configured()){alert('Chưa kết nối Apps Script nên không thể bắt đầu bài kiểm tra chính thức.');return;}
     if(!validStudentProfile(profile,grade)){showStudentGate(true);return;}
+    beginBusy=true;
     try{
       const data=await apiGet('beginTest',{authToken:profile.authToken,grade:String(grade),className:profile.className,studentId:profile.studentId,testId,questionIds:JSON.stringify(qs.map(q=>q.id))},12000);
       if(!data?.ok){alert(data?.message||'Bài kiểm tra hiện chưa được phép thực hiện.');return;}
@@ -334,11 +341,13 @@
       const serverQs=(Array.isArray(data.questionIds)?data.questionIds:[]).map(id=>byId.get(String(id))).filter(Boolean);
       const finalQs=serverQs.length?serverQs:qs;
       startQuizLocal(finalQs,{...opts,officialTestId:testId,officialAttemptId:String(data.attemptId||''),serverRemaining:Number(data.remainingSeconds)||opts.timer,elapsedSeconds:Number(data.elapsedSeconds)||0,resumed:!!data.resume});
-    }catch(err){alert('Không kết nối được máy chủ để xác nhận lượt làm. Vui lòng kiểm tra Internet và thử lại.');}
+    }catch(err){alert('Không kết nối được máy chủ để xác nhận lượt làm. Vui lòng kiểm tra Internet và thử lại.');}finally{beginBusy=false;}
   }
   function startQuiz(qs,opts){
-    if(!profile.name||!profile.className){showStudentGate(true);return;}if(!qs.length)return;
-    if(opts.timer&&rosterProtected())return beginOfficialQuiz(qs,opts);
+    if(syncBusy||beginBusy){alert('Đang đồng bộ hồ sơ hoặc xác nhận lượt làm. Em thử lại sau.');return;}
+    if(quiz&&!quiz.submitted){alert('Em đang có một lượt làm chưa nộp.');show('quiz');return;}
+    if(!validStudentProfile(profile,grade)){showStudentGate(true);return;}if(!qs.length)return;
+    if(opts.timer&&rosterProtected()){if(!syncReady||pending142().length){alert('Cần đồng bộ hồ sơ thành công trước khi bắt đầu kiểm tra. Bấm Đồng bộ ngay rồi thử lại.');sync142();return;}return beginOfficialQuiz(qs,opts);}
     startQuizLocal(qs,opts);
   }
   function startQuizLocal(qs,opts){
@@ -423,7 +432,7 @@
   }
 
   function finishQuiz(reason='manual'){
-    if(quiz.submitted)return;quiz.submitted=true;clearInterval(timerHandle);closeSubmitGate();clearTimedDraft();
+    if(quiz.submitted)return;quiz.submitted=true;clearInterval(timerHandle);closeSubmitGate();if(!rosterProtected())clearTimedDraft();
     let correct=0,answered=0,byLevel={},byTopic={},byLesson={};
     quiz.qs.forEach(q=>{
       const a=quiz.answers[q.id],wasAnswered=a!==undefined,ok=a===q.correctAnswer;if(wasAnswered)answered++;if(ok)correct++;
@@ -453,7 +462,11 @@
       <div class="panel"><h3>Đáp án và giải thích</h3>${review}</div>`;
     if($('#retryBtn'))$('#retryBtn').onclick=()=>startQuiz(pickQuestions(quiz.qs,quiz.qs.length),quiz.opts);$('#homeAfter').onclick=()=>show('home');$('#adaptiveAfter').onclick=startAdaptive;
     $('#resultContent').querySelectorAll('[data-result-lesson]').forEach(b=>b.onclick=()=>openLesson(+b.dataset.resultLesson));show('results');
-    sendResult(resultPayload(correct,total,point,pct,answered,byTopic,byLevel,weakest,lessonResult));
+    const payload=resultPayload(correct,total,point,pct,answered,byTopic,byLevel,weakest,lessonResult);
+    if(rosterProtected()){
+      const outcomes=quiz.qs.filter(q=>quiz.answers[q.id]!==undefined).map(q=>[String(q.id),quiz.answers[q.id]===q.correctAnswer]);
+      enqueue142(payload,outcomes);
+    }else sendResult(payload);
   }
 
   function appConfig(){return window.APP_CONFIG||{}}
@@ -470,9 +483,9 @@
       const t=setTimeout(()=>finish(false,new Error('timeout')),timeout);document.body.appendChild(script);
     });
   }
-  function deviceId(){let x=localStorage.getItem('tin_review_device_id');if(!x){x=(crypto.randomUUID?crypto.randomUUID():`dev-${Date.now()}-${Math.random()}`);localStorage.setItem('tin_review_device_id',x)}return x}
+  function deviceId(){let x=localStorage.getItem('tin_review_device_id');if(x&&!/^[A-Za-z0-9_-]{1,120}$/.test(x)){x=x.replace(/[^A-Za-z0-9_-]/g,'_').slice(0,120);localStorage.setItem('tin_review_device_id',x)}if(!x){x=(crypto.randomUUID?crypto.randomUUID():`dev-${Date.now()}-${Math.random().toString(36).slice(2)}`);localStorage.setItem('tin_review_device_id',x)}return x}
   function resultPayload(correct,total,point,pct,answered,byTopic,byLevel,weakest,lessonResult){
-    const lv=n=>byLevel[n]||{right:0,total:0};return {studentName:profile.name,className:profile.className,studentCode:profile.studentCode,grade:String(grade),sessionType:quiz.opts.mode,quizTitle:quiz.opts.title,score10:point,correct,total,percent:pct,answered,durationSeconds:Math.max(0,Math.round((Date.now()-quiz.start)/1000)),nbCorrect:lv('Nhận biết').right,nbTotal:lv('Nhận biết').total,thCorrect:lv('Thông hiểu').right,thTotal:lv('Thông hiểu').total,vdCorrect:lv('Vận dụng').right,vdTotal:lv('Vận dụng').total,vdcCorrect:lv('Vận dụng cao').right,vdcTotal:lv('Vận dụng cao').total,topicSummary:JSON.stringify(byTopic),learningStatus:lessonResult?.label||'',weakestLevel:weakest?.level||'',diagnosticPhase:quiz.opts.diagnosticPhase||'',attemptId:quiz.opts.officialAttemptId||(crypto.randomUUID?crypto.randomUUID():`att-${Date.now()}`),officialTestId:quiz.opts.officialTestId||'',officialAttemptId:quiz.opts.officialAttemptId||'',authToken:profile.authToken||'',deviceId:deviceId(),submittedAt:new Date().toISOString(),pageUrl:location.href,userAgent:navigator.userAgent};
+    const lv=n=>byLevel[n]||{right:0,total:0};return {studentName:profile.name,className:profile.className,studentCode:profile.studentCode,grade:String(grade),sessionType:quiz.opts.mode,quizTitle:quiz.opts.title,score10:point,correct,total,percent:pct,answered,durationSeconds:Math.max(0,Math.round((Date.now()-quiz.start)/1000)),nbCorrect:lv('Nhận biết').right,nbTotal:lv('Nhận biết').total,thCorrect:lv('Thông hiểu').right,thTotal:lv('Thông hiểu').total,vdCorrect:lv('Vận dụng').right,vdTotal:lv('Vận dụng').total,vdcCorrect:lv('Vận dụng cao').right,vdcTotal:lv('Vận dụng cao').total,topicSummary:JSON.stringify(byTopic),learningStatus:lessonResult?.label||'',weakestLevel:weakest?.level||'',diagnosticPhase:quiz.opts.diagnosticPhase||'',attemptId:quiz.opts.officialAttemptId||(crypto.randomUUID?crypto.randomUUID():`att-${Date.now()}-${Math.random().toString(36).slice(2)}`),officialTestId:quiz.opts.officialTestId||'',officialAttemptId:quiz.opts.officialAttemptId||'',authToken:profile.authToken||'',deviceId:deviceId(),submittedAt:new Date().toISOString(),pageUrl:location.href,userAgent:navigator.userAgent};
   }
   function sendResult(payload){
     const status=$('#resultSyncStatus');if(!configured()){if(status)status.innerHTML='⚠️ <strong>Chưa kết nối Google Sheet.</strong> Kết quả vẫn lưu trên thiết bị.';return;}
@@ -482,6 +495,7 @@
   function renderWrong(){
     const qs=course.questions.filter(q=>state.wrongIds.includes(q.id));
     $('#wrongContent').innerHTML=`<div class="section-head"><div><span class="eyebrow">SỔ CÂU CẦN CỦNG CỐ</span><h2>${qs.length} câu đang được theo dõi</h2><p>Để tránh “đúng một lần rồi quên”, mỗi câu chỉ rời sổ sau khi em trả lời đúng lại ${RECOVERY_TARGET} lần.</p></div>${qs.length?'<button class="btn primary" id="wrongQuiz">Luyện các câu cần ôn</button>':''}</div>${qs.length?`<div class="wrong-list">${qs.map(q=>{const r=state.wrongRecovery[q.id]||{wrongCount:1,recoveryStreak:0};return `<article><span>${esc(q.lesson)} · ${esc(q.level)}</span><b>${esc(q.question)}</b><div class="recovery"><span>Phục hồi: ${Math.min(r.recoveryStreak||0,RECOVERY_TARGET)}/${RECOVERY_TARGET}</span><div><i style="width:${Math.min(100,(r.recoveryStreak||0)/RECOVERY_TARGET*100)}%"></i></div></div><small>Đáp án đúng: ${letters[q.correctAnswer]}. ${esc(q.options[q.correctAnswer])}</small></article>`}).join('')}</div>`:'<div class="empty"><div>🎉</div><h3>Không còn câu cần củng cố</h3><p>Những câu sai sẽ xuất hiện lại ở đây nếu có.</p></div>'}`;
+    if(oldResultCount142>0){$('#wrongContent').insertAdjacentHTML('afterbegin','<p class="legacy-note-142">Lưu ý: dữ liệu cũ trên Google Sheets không chứa mã từng câu. Sổ này gồm câu sai còn lưu được từ thiết bị cũ và các lượt có chi tiết từ v14.2.</p>');}
     if($('#wrongQuiz'))$('#wrongQuiz').onclick=()=>startQuiz(shuffle(qs),{mode:'wrong',title:'Ôn câu cần củng cố',timer:0});show('wrong');
   }
 
@@ -502,11 +516,12 @@
     ];
     $('#progressContent').innerHTML=`<div class="section-head"><div><span class="eyebrow">HỒ SƠ NĂNG LỰC · TIN ${grade}</span><h2>${esc(profile.name||'Học sinh')}</h2><p>${esc(profile.className||'Chưa nhập lớp')} · Theo dõi mức thành thạo thay vì chỉ đếm lượt làm.</p></div></div><div class="metrics"><div class="metric"><b>${mastered}/${course.lessons.length}</b><span>Bài thành thạo</span></div><div class="metric"><b>${state.attempted}</b><span>Câu đã làm</span></div><div class="metric"><b>${acc}%</b><span>Độ chính xác</span></div><div class="metric"><b>${best.toFixed(1)}</b><span>Điểm thi thử cao nhất</span></div></div><div class="progress-layout"><div class="panel"><span class="eyebrow">BẢN ĐỒ NĂNG LỰC</span><h3>Theo mức độ nhận thức</h3>${levelHtml}</div><div class="panel"><span class="eyebrow">MINH CHỨNG TRƯỚC – SAU</span><h3>Đánh giá năng lực</h3>${diagnosticComparison()}</div></div><div class="panel"><span class="eyebrow">BẢN ĐỒ BÀI HỌC</span><h3>Trạng thái từng bài</h3><div class="lesson-grid compact-lessons">${course.lessons.map(lessonCard).join('')}</div></div><div class="panel"><span class="eyebrow">ĐỘNG LỰC HỌC TẬP</span><h3>Huy hiệu</h3><div class="badge-grid">${badges.map(b=>`<div class="learning-badge ${b.ok?'earned':''}"><span>${b.icon}</span><div><b>${b.name}</b><small>${b.desc}</small></div></div>`).join('')}</div></div><div class="danger-zone"><b>Đặt lại tiến độ Tin học ${grade}</b><p class="muted">Không xoá thông tin họ tên, chỉ xoá tiến độ/câu cần ôn/lịch sử của khối hiện tại.</p><button class="btn danger" id="resetProgress">Đặt lại tiến độ</button></div>`;
     bindLessonCards($('#progressContent'));if($('#progressDiagnostic'))$('#progressDiagnostic').onclick=startDiagnostic;
-    $('#resetProgress').onclick=()=>{if(confirm('Đặt lại toàn bộ tiến độ khối '+grade+'?')){state=STORE.reset(grade,profile.studentId||'');applyTheme();renderShell();renderProgress();}};show('progress');
+    if(oldResultCount142>0)$('#progressContent').insertAdjacentHTML('afterbegin','<p class="legacy-note-142">Đã khôi phục kết quả tổng hợp cũ. Chi tiết câu sai cần được bổ sung từ thiết bị học tập trước đây; các lượt mới được đồng bộ đầy đủ.</p>');
+    if(rosterProtected()){$('#resetProgress').textContent='Tải lại hồ sơ trực tuyến';$('#resetProgress').className='btn ghost';const zone=$('#resetProgress').closest('.danger-zone');zone.querySelector('b').textContent='Hồ sơ trực tuyến';zone.querySelector('p').textContent='Tiến độ được lưu trên máy chủ. Tải lại để đồng bộ, không xóa dữ liệu học tập.';$('#resetProgress').onclick=()=>sync142();}else $('#resetProgress').onclick=()=>{if(confirm('Đặt lại toàn bộ tiến độ khối '+grade+'?')){state=STORE.reset(grade,profile.studentId||'');applyTheme();renderShell();renderProgress();}};show('progress');
   }
 
   function renderGuide(){
-    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v14.1</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li><b>Chọn Khối → chọn Lớp → chọn đúng Họ và tên</b>. Khối 10 sử dụng danh sách học sinh do giáo viên cung cấp.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v14.1 xác thực học sinh theo <b>Khối → Lớp → Họ và tên → mã truy cập 6 số</b>. Các bài có tính giờ chỉ cho một lượt chính thức, thời gian và trạng thái lượt làm được kiểm soát ở Apps Script; các hoạt động luyện tập vẫn được làm lại để phục vụ củng cố kiến thức.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Sau khi cập nhật Apps Script, giáo viên chạy <b>setupV141()</b> một lần để tạo các sheet bảo mật; dữ liệu kết quả cũ không bị xóa.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
+    const root=$('#guideContent');root.innerHTML=`<div class="section-head"><div><span class="eyebrow">HƯỚNG DẪN · PHIÊN BẢN v14.2</span><h2>Học theo năng lực và dữ liệu học tập</h2></div></div><div class="guide-grid"><div class="panel"><h3>Dành cho học sinh</h3><ol class="step-list"><li><b>Chọn Khối → chọn Lớp → chọn đúng Họ và tên</b>. Khối 10 sử dụng danh sách học sinh và mã 6 số do giáo viên cấp. Chờ thanh trạng thái báo đã đồng bộ hồ sơ.</li><li>Khi đổi thiết bị, đăng nhập cùng hồ sơ hoặc bấm <b>Đồng bộ ngay</b>. Nếu còn lượt chờ gửi, không xóa dữ liệu trình duyệt. Khối 11 chưa có danh sách xác thực nên tiến độ vẫn lưu cục bộ.</li><li>Nếu mới bắt đầu, làm <b>Đánh giá đầu vào 15 câu trong 15 phút</b> theo các mức độ có trong khối đang học.</li><li>Học theo Bài hoặc bấm <b>Luyện theo gợi ý</b> để website ưu tiên phần còn yếu.</li><li>Mỗi bài có ba trạng thái: <b>Thành thạo ≥80%</b>, <b>Đang củng cố 60–79%</b>, <b>Cần ôn &lt;60%</b>.</li><li>Câu sai chỉ được xoá khỏi sổ sau khi trả lời đúng lại ${RECOVERY_TARGET} lần.</li><li>Sau một giai đoạn ôn tập, làm <b>Đánh giá lại 15 câu trong 15 phút</b> để xem mức tiến bộ.</li><li>Trong mọi bài trắc nghiệm, có thể đổi đáp án trước khi nộp; đúng/sai và giải thích chỉ hiển thị sau khi nộp. <b>Thi thử 30 câu có 45 phút</b>.</li></ol></div><div class="panel"><h3>Dành cho giáo viên</h3><p>Phiên bản v14.2 xác thực học sinh theo <b>Khối → Lớp → Họ và tên → mã truy cập 6 số</b>. Các bài có tính giờ chỉ cho một lượt chính thức, thời gian và trạng thái lượt làm được kiểm soát ở Apps Script; các hoạt động luyện tập vẫn được làm lại để phục vụ củng cố kiến thức.</p><p class="notice">Website chính vẫn dùng URL Apps Script đang hoạt động. Sau khi cập nhật Apps Script, giáo viên chạy <b>setupV142()</b> một lần để tạo sheet Ho_so_hoc_tap. Mã truy cập và dữ liệu cũ được giữ nguyên.</p><p>${esc(course.note||'')}</p><p><a href="teacher-dashboard.html" target="_blank" rel="noopener">Mở Dashboard giáo viên (tùy chọn) →</a></p></div></div>`;
   }
 
   function search(q){
@@ -516,7 +531,100 @@
     root.querySelectorAll('[data-search-lesson]').forEach(b=>b.onclick=()=>{root.innerHTML='';$('#searchInput').value='';openLesson(+b.dataset.searchLesson)});
   }
 
-  function handleNav(n){if(n==='wrong')renderWrong();else if(n==='progress')renderProgress();else if(n==='exam')startExam();else show(n);}
+  function handleNav(n){if(quiz&&!quiz.submitted&&n!=='quiz'){alert('Hãy nộp bài trước khi chuyển mục.');show('quiz');return;}if(n==='wrong')renderWrong();else if(n==='progress')renderProgress();else if(n==='exam')startExam();else show(n);}
+  // v14.2: lưu lượt chờ gửi theo mã riêng; chỉ thay cache sau phản hồi xác nhận.
+  function key142(){return `${grade}:${profile.studentId||''}`;}
+  function protected142(){return !!course&&rosterProtected()&&validStudentProfile(profile,grade);}
+  function pending142(key=key142()){
+    const prefix=`v142:pending:${key}:`,out=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix)){try{out.push({key:k,...JSON.parse(localStorage.getItem(k))});}catch(e){}}}
+    return out.sort((a,b)=>String(a.result.submittedAt).localeCompare(String(b.result.submittedAt)));
+  }
+  function status142(kind,message){
+    const b=$('#syncBanner142');if(!b)return;
+    b.hidden=!course||!validStudentProfile(profile,grade);b.dataset.status=kind;
+    $('#syncText142').textContent=message;$('#syncStudent142').textContent=profile.name?`${profile.name} · ${profile.className}`:'Đổi học sinh';$('#syncNow142').hidden=!rosterProtected();$('#syncNow142').disabled=kind==='busy';
+    const r=$('#resultSyncStatus');if(r&&rosterProtected())r.textContent=message;
+  }
+  function initSync142(){
+    syncReady=false;oldResultCount142=0;syncKey=key142();
+    if(!protected142()){status142('local','Hồ sơ trên thiết bị này · Khối chưa có danh sách xác thực');return;}
+    try{
+      const k=`v142:migration:${syncKey}`;
+      if(!localStorage.getItem(k)){
+        // Giữ nguyên bản sao trước lần đồng bộ đầu, kể cả khi mất mạng.
+        const raw=localStorage.getItem(STORE.stateKey(grade,profile.studentId));
+        localStorage.setItem(k,JSON.stringify({done:false,legacy:raw?JSON.parse(raw):null}));
+      }
+    }catch(e){status142('error','Không thể sao lưu hồ sơ trên thiết bị. Không xóa dữ liệu trình duyệt.');return;}
+    sync142();
+  }
+  async function post142(action,body,identity){
+    const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),35000);
+    try{
+      const data={action,...identity,...body};
+      const response=await fetch(endpoint(),{method:'POST',mode:'cors',credentials:'omit',redirect:'follow',body:new URLSearchParams({payload:JSON.stringify(data)}),signal:ctrl.signal});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const res=await response.json();if(typeof res.ok!=='boolean')throw new Error('Apps Script chưa hỗ trợ v14.2');return res;
+    }finally{clearTimeout(t);}
+  }
+  function enqueue142(result,outcomes){
+    const key=`v142:pending:${key142()}:${result.attemptId}`;
+    // Không lưu token trong hàng chờ; lấy phiên hiện hành khi gửi.
+    const safe={...result};delete safe.authToken;
+    try{localStorage.setItem(key,JSON.stringify({result:safe,outcomes}));}catch(e){status142('error','Bộ nhớ thiết bị đầy. Không đóng trang; báo giáo viên để lưu kết quả.');return;}
+    sync142();
+  }
+  async function sync142(){
+    if(syncBusy||beginBusy||!protected142()||(quiz&&!quiz.submitted))return;
+    if(!configured()){status142('error','Chưa cấu hình máy chủ đồng bộ.');return;}
+    const key=key142(),migKey=`v142:migration:${key}`;let migration;
+    try{migration=JSON.parse(localStorage.getItem(migKey)||'null');if(!migration){initSync142();return;}}catch(e){status142('error','Không đọc được bản sao hồ sơ cũ.');return;}
+    syncBusy=true;status142('busy','Đang đồng bộ hồ sơ học tập…');
+    const identity={grade:String(grade),className:profile.className,studentId:profile.studentId,authToken:profile.authToken};
+    let rejected=0;
+    try{
+      // Gửi bản sao v14.1 đúng một lần trên mỗi thiết bị, không dùng cache đã đồng bộ làm bản sao cũ.
+      const body={deviceId:deviceId(),...(migration.done?{}:{legacy:migration.legacy})};
+      let res=null;
+      if(!migration.done){
+        res=await post142('profileSync',body,identity);
+        if(!res.ok||res.version!=='14.2'||!res.state)throw new Error(res.message||'Máy chủ chưa được cập nhật v14.2.');
+        migration.done=true;localStorage.setItem(migKey,JSON.stringify(migration));
+      }
+      let batch=pending142(key);
+      while(batch.length){
+        for(const item of batch){
+          const ack=await post142('quizSync',{result:item.result,outcomes:item.outcomes},identity);
+          if(!ack.ok){
+            if(ack.code==='TEST'||ack.code==='INVALID'){
+              localStorage.setItem(item.key.replace('v142:pending:','v142:rejected:'),JSON.stringify({result:item.result,outcomes:item.outcomes,message:ack.message}));localStorage.removeItem(item.key);rejected++;continue;
+            }
+            throw new Error(ack.message||'Chưa ghi được kết quả');
+          }
+          localStorage.removeItem(item.key);
+          if(item.result.officialAttemptId)localStorage.removeItem(draftKey(item.result.officialAttemptId));
+        }
+        res=null;batch=pending142(key);
+      }
+      if(!res)res=await post142('profileSync',{deviceId:deviceId()},identity);
+      if(!res.ok||res.version!=='14.2'||!res.state)throw new Error(res.message||'Chưa tải được hồ sơ mới');
+      // Nếu tab khác vừa tạo lượt mới, không thay tiến độ đang có bằng bản máy chủ cũ.
+      if(pending142(key).length){status142('error','Có lượt mới đang chờ gửi. Bấm Đồng bộ ngay.');return;}
+      if(key!==key142())return;
+      const theme=state.theme;state=STORE.normalize(res.state);state.theme=theme;STORE.save(grade,state,profile.studentId);
+      oldResultCount142=Number(res.oldResultCount)||0;syncReady=true;renderShell();
+      if($('#view-progress')?.classList.contains('active'))renderProgress();
+      if($('#view-wrong')?.classList.contains('active'))renderWrong();
+      // Bản ghi bị từ chối giữ trên thiết bị để giáo viên kiểm tra, không tính vào kết quả chính thức.
+      const hasRejected=rejected||Object.keys(localStorage).some(k=>k.startsWith(`v142:rejected:${key}:`));
+      status142(hasRejected?'error':'ok',hasRejected?'Hồ sơ đã tải; có lượt bị từ chối. Báo giáo viên kiểm tra.':`Đã đồng bộ hồ sơ · ${new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`);
+    }catch(e){
+      syncReady=false;
+      status142('error',`Chưa đồng bộ · ${pending142(key).length} lượt chờ gửi. ${e.message==='Failed to fetch'||e.name==='AbortError'?'Kiểm tra mạng và thử lại.':String(e.message||'Thử lại.').slice(0,160)}`);
+    }finally{syncBusy=false;}
+  }
+
   function bind(){
     $$('#navLinks [data-nav]').forEach(a=>a.onclick=e=>{e.preventDefault();handleNav(a.dataset.nav)});
     $$('[data-home-nav]').forEach(a=>a.onclick=e=>{e.preventDefault();handleNav(a.dataset.homeNav)});
@@ -528,5 +636,11 @@
     $('#courseBadge').onclick=showCourseGate;$('#switchCourseBtn').onclick=showCourseGate;$$('.course-choice').forEach(b=>b.onclick=()=>selectGrade(b.dataset.grade));
     $('#startBtn').onclick=()=>show('lessons');$('#adaptiveBtn').onclick=startAdaptive;$('#examBtn').onclick=startExam;$('#diagnosticBtn').onclick=startDiagnostic;$('#wrongBtn').onclick=renderWrong;$('#searchInput').addEventListener('input',e=>search(e.target.value));
   }
-  bind();if(grade&&COURSES[grade])selectGrade(grade);else showCourseGate();
+  bind();
+  $('#syncNow142').onclick=()=>sync142();$('#syncStudent142').onclick=()=>showStudentGate(true);
+  window.addEventListener('online',()=>sync142());
+  window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('v142:pending:')){if(!quiz||quiz.submitted)sync142();}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync142();});
+  setInterval(()=>{if(!document.hidden)sync142();},90000);
+  if(grade&&COURSES[grade])selectGrade(grade);else showCourseGate();
 })();
